@@ -1,6 +1,6 @@
 # 自建 Terminal Cloud
 
-在同一台机器上验证注册、审批和中继时，只需要 Node.js、npm、Python 和本仓库。进入项目根目录，按[首页](../../README.md#源码构建)运行 `npm ci` 和 `npm run build`。快速验收可直接用 `npm run test:self-hosted`。下面的手动方式会保留本机配置。
+在同一台机器上验证注册、审批和中继时，只需要 Node.js、npm、Python 和本仓库。进入项目根目录，按[中文首页](../../README.zh-CN.md#源码构建)运行 `npm ci` 和 `npm run build`。快速验收可直接用 `npm run test:self-hosted`。下面的手动方式会保留本机配置。
 
 ## 启动 Cloud
 

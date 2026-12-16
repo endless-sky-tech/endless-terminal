@@ -1,6 +1,6 @@
 # 开发文档
 
-[返回首页](../README.md)
+[中文首页](../README.zh-CN.md) · [English](../README.md)
 
 | 主题 | 内容 |
 | --- | --- |
