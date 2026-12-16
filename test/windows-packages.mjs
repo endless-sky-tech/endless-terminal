@@ -64,6 +64,8 @@ async function launch(binary) {
       if (page) break;
     }
     assert.ok(page, 'No desktop window in the isolated profile');
+    // 主窗口完成导航后才关闭，避免在 Electron 加载预览页期间打断启动。
+    await page.waitForLoadState('load');
     await page.waitForSelector('#access-scope', { state: 'attached' });
     await page.waitForFunction(() => globalThis.endlessDesktop?.isDesktop);
     client = new DeviceClient(page.url());
@@ -73,9 +75,19 @@ async function launch(binary) {
     assert.ok(capabilities.methods.includes('bench.control'));
     assert.equal(capabilities.methods.includes('system.update.check'), binary === installed);
     assert.equal((await json(identity)).deviceId, 'dev-0000000000000042');
+    const prefs = await client.call('system.desktop.get');
+    assert.equal(prefs.keepRunning, false);
     await client.dispose();
-    await page.evaluate(() => globalThis.endlessDesktop.close()).catch(() => {});
-    assert.equal(await Promise.race([exit, delay(20000, -1, { ref: false })]), 0);
+    const closed = page.waitForEvent('close', { timeout: 20000 });
+    // 先让调试调用返回，避免窗口关闭与该次调用的响应竞争。
+    await page.evaluate(() => { setTimeout(() => globalThis.endlessDesktop.close(), 100); });
+    await closed;
+    console.log('Application window closed');
+    await browser.close().catch(() => {});
+    // 便携版还需由 NSIS 启动器清理整个解压目录。窗口和外层进程分别验收。
+    const timeout = binary === portable ? 120000 : 20000;
+    assert.equal(await Promise.race([exit, delay(timeout, 'launcher exit timeout', { ref: false })]), 0);
+    console.log('Launcher exited successfully');
   } finally {
     await browser?.close().catch(() => {});
     if (child.exitCode === null) execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
