@@ -1,0 +1,4 @@
+interface:
+  display_name: "endlesst-cli 设备调试"
+  short_description: "通过 CLI 稳定执行串口交互、键鼠动作、视频抓帧与 SSH 命令，并保留调试证据"
+  default_prompt: "使用 $endlesst-cli 检查设备连接，读取串口新日志并采集一帧画面。"

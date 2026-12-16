@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Endless Terminal Cloud 管理控制台</title>
+  <link rel="stylesheet" href="/admin/style.css">
+  <script type="module" src="/admin/app.js"></script>
+</head>
+<body>
+  <div id="toasts" role="status" aria-live="polite"></div>
+
+  <div id="auth" hidden>
+    <main class="auth-wrap">
+      <header class="auth-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8 4.6v9.3l-8 4.6-8-4.6V7.1z"/><circle cx="12" cy="12" r="3"/></svg>
+        <div><strong>Endless Terminal Cloud</strong><span>设备接入管理控制台</span></div>
+      </header>
+      <section id="login-panel" class="card auth-card">
+        <h2>管理员登录</h2>
+        <form id="login-form">
+          <label>账号<input id="username" autocomplete="username" value="admin" required></label>
+          <label>密码<input id="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">登录</button>
+        </form>
+      </section>
+      <section id="password-panel" class="card auth-card" hidden>
+        <h2>首次登录请修改密码</h2>
+        <p class="hint">为保障安全，首次登录需设置至少 12 位的新密码。</p>
+        <form id="password-form">
+          <label>当前密码<input id="current-password" type="password" autocomplete="current-password" required></label>
+          <label>新密码（至少 12 位）<input id="new-password" type="password" autocomplete="new-password" minlength="12" required></label>
+          <div class="row"><button type="submit">保存新密码</button><button type="button" id="password-cancel" class="secondary">退出登录</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="dashboard" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8 4.6v9.3l-8 4.6-8-4.6V7.1z"/><circle cx="12" cy="12" r="3"/></svg>
+        <div class="brand-text"><strong>Endless Terminal Cloud</strong><span>接入管理控制台</span></div>
+      </div>
+      <nav class="nav" aria-label="管理导航">
+        <button class="nav-item active" data-view="overview" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>总览</span></button>
+        <button class="nav-item" data-view="devices" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg><span>设备管理</span></button>
+        <button class="nav-item" data-view="enrollment" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 20c.8-3.2 3.2-5 6-5 1.2 0 2.3.3 3.2.9"/><path d="M15 16.5l2 2 4-4"/></svg><span>入网审批</span><span class="badge danger" id="nav-enrollments" hidden>0</span></button>
+        <button class="nav-item" data-view="security" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.3-7 8.9-4.1-1.6-7-4.6-7-8.9V6.3z"/></svg><span>安全封禁</span><span class="badge subtle" id="nav-bans" hidden>0</span></button>
+        <button class="nav-item" data-view="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19.5 7H20M4 17h3M11.5 17H20"/><circle cx="16" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></svg><span>系统设置</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <button id="logout" class="nav-item" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.5"/><path d="M16 16.5L20.5 12 16 7.5"/><path d="M20.5 12H9.5"/></svg><span>退出登录</span></button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <div class="topbar-title"><h1 id="view-title">总览</h1><p id="view-sub">设备接入与审批状态一览</p></div>
+        <div class="topbar-actions"><span id="refresh-time" class="faint"></span><button id="refresh" class="secondary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5h-5"/></svg><span>刷新</span></button></div>
+      </header>
+
+      <section id="view-overview" class="view">
+        <div class="kpi-grid">
+          <article class="card kpi">
+            <span class="kpi-label">在线设备</span>
+            <strong id="online-count">0</strong>
+            <div class="meter" aria-hidden="true"><i id="online-meter"></i></div>
+            <small id="online-ratio" class="faint">/ 0 台已注册</small>
+          </article>
+          <article class="card kpi"><span class="kpi-label">历史设备</span><strong id="history-count">0</strong><small class="faint">累计注册总数</small></article>
+          <article class="card kpi"><span class="kpi-label">活动通道</span><strong id="channel-count">0</strong><small class="faint">中继与 P2P 信令通道</small></article>
+          <button class="card kpi kpi-action" id="kpi-enrollments" type="button"><span class="kpi-label">待审批申请</span><strong id="enrollment-count">0</strong><small class="faint">点击前往处理</small></button>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <h2>设备状态分布</h2>
+            <div class="donut-wrap">
+              <svg id="status-donut" viewBox="0 0 120 120" role="img" aria-label="设备状态分布"></svg>
+              <div class="donut-center"><strong id="donut-total">0</strong><span>设备</span></div>
+            </div>
+            <ul class="legend" id="donut-legend"></ul>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>待审批申请</h2><button class="link" id="goto-enrollment" type="button">查看全部</button></div>
+            <div id="enrollments-preview" class="list"></div>
+          </article>
+        </div>
+
+        <article class="card" id="traffic-card">
+          <div class="card-head"><h2>连接与中继用量</h2><span id="traffic-period" class="faint"></span></div>
+          <p id="traffic-status" role="status"></p>
+          <div class="kpi-grid">
+            <div class="kpi"><span class="kpi-label">本月 Cloud 中继</span><strong id="relay-bytes">0 B</strong><small id="relay-directions" class="faint"></small></div>
+            <div class="kpi"><span class="kpi-label">Cloud 中继连接</span><strong id="relay-connected">0</strong><small id="relay-duration" class="faint"></small></div>
+            <div class="kpi"><span class="kpi-label">TURN 连接</span><strong id="turn-connected">0</strong><small id="turn-duration" class="faint"></small></div>
+            <div class="kpi"><span class="kpi-label">P2P 成功率</span><strong id="p2p-success">—</strong><small id="p2p-connections" class="faint"></small></div>
+            <div class="kpi"><span class="kpi-label">最近 30 秒中继速率</span><strong id="relay-rate">0 B/s</strong><small id="relay-limits" class="faint"></small></div>
+          </div>
+          <p class="hint">按 UTC 月份统计 Cloud 双向中继载荷，不含传输协议开销；P2P、TURN 统计连接次数与时长，TURN 字节尚未纳入此账本。尚未设置金额预算。达到总流量保护上限时，已有连接继续运行。</p>
+          <div class="table-wrap"><table><thead><tr><th>连接拒绝原因</th><th>本月次数</th></tr></thead><tbody id="connection-failures"></tbody></table></div>
+        </article>
+
+        <article class="card">
+          <h2>最近活跃设备</h2>
+          <div class="table-wrap"><table><thead><tr><th>设备</th><th>状态</th><th>最近心跳</th></tr></thead><tbody id="recent-devices"></tbody></table></div>
+        </article>
+      </section>
+
+      <section id="view-devices" class="view" hidden>
+        <article class="card">
+          <div class="toolbar">
+            <input id="device-search" type="search" placeholder="搜索设备 ID 或名称" aria-label="搜索设备">
+            <div class="chips" id="device-filters" role="group" aria-label="状态筛选">
+              <button class="chip active" data-filter="all" type="button">全部</button>
+              <button class="chip" data-filter="online" type="button">在线</button>
+              <button class="chip" data-filter="offline" type="button">离线</button>
+              <button class="chip" data-filter="banned" type="button">已封禁</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>设备 ID</th><th>名称</th><th>版本</th><th>能力</th><th>状态</th><th>最近心跳</th><th class="col-actions">操作</th></tr></thead><tbody id="devices"></tbody></table></div>
+          <div class="pager" id="device-pager"></div>
+          <p class="hint">在线数按已注册且仍连接的 Agent 统计。P2P 通道只统计状态，不统计直连流量。</p>
+        </article>
+      </section>
+
+      <section id="view-enrollment" class="view" hidden>
+        <article class="card">
+          <h2>入网策略</h2>
+          <form id="mode-form">
+            <div class="mode-grid" role="radiogroup" aria-label="新设备入网策略">
+              <label class="mode-card"><input type="radio" name="mode" value="manual"><strong>仅管理员签发</strong><span>不开放自助入网，管理员按设备 ID 手工签发凭据。</span></label>
+              <label class="mode-card"><input type="radio" name="mode" value="approval"><strong>申请后审批</strong><span>设备用配对码提交入网申请，管理员批准后入网。</span></label>
+              <label class="mode-card"><input type="radio" name="mode" value="auto"><strong>自动入网</strong><span>新设备可直接注册。注意：换 ID 可绕过封禁，仅在可信网络使用。</span></label>
+            </div>
+            <div><button type="submit">保存策略</button></div>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>签发凭据</h2>
+          <form id="credential-form" class="row">
+            <label>按设备 ID 签发<input id="issue-id" placeholder="dev-xxxxxxxxxxxxxxxx" pattern="dev-[0-9a-f]{16}" required></label>
+            <button type="submit">签发</button>
+          </form>
+          <div id="credential-result" class="secret" hidden>
+            <p>凭据仅展示一次，请立即在 Terminal 本机录入。</p>
+            <code id="issued-credential"></code>
+            <button id="copy-credential" type="button" class="secondary">复制</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>审批队列</h2>
+          <div id="enrollments" class="list"></div>
+        </article>
+      </section>
+
+      <section id="view-security" class="view" hidden>
+        <article class="card">
+          <h2>预先封禁</h2>
+          <form id="ban-id-form" class="row">
+            <label>按设备 ID 封禁<input id="ban-id" placeholder="dev-xxxxxxxxxxxxxxxx" pattern="dev-[0-9a-f]{16}" required></label>
+            <button type="submit" class="danger">填写原因</button>
+          </form>
+          <p class="hint">设备尚未注册也可预先封禁，注册时将被拒绝。</p>
+        </article>
+        <article class="card">
+          <h2>封禁名单</h2>
+          <div class="table-wrap"><table><thead><tr><th>设备 ID</th><th>原因</th><th>状态</th><th>到期时间</th><th class="col-actions">操作</th></tr></thead><tbody id="bans"></tbody></table></div>
+        </article>
+      </section>
+
+      <section id="view-settings" class="view" hidden>
+        <article class="card">
+          <h2>修改管理员密码</h2>
+          <form id="settings-password-form">
+            <label>当前密码<input id="settings-current-password" type="password" autocomplete="current-password" required></label>
+            <label>新密码（至少 12 位）<input id="settings-new-password" type="password" autocomplete="new-password" minlength="12" required></label>
+            <div><button type="submit">更新密码</button></div>
+          </form>
+        </article>
+        <article class="card">
+          <h2>会话安全</h2>
+          <p class="hint">管理员会话有效期 8 小时；同一来源连续登录失败 5 次将锁定 15 分钟。修改密码后所有会话立即失效。</p>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="ban-dialog"><form id="ban-form"><h2>封禁设备</h2><p id="ban-target"></p><label>原因<textarea id="ban-reason" maxlength="500" required></textarea></label><label>到期时间（留空为永久）<input id="ban-expiry" type="datetime-local"></label><div class="row"><button type="button" id="ban-cancel" class="secondary">取消</button><button type="submit" class="danger">确认封禁</button></div></form></dialog>
+</body>
+</html>

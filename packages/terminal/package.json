@@ -1,0 +1,37 @@
+{
+  "name": "endlesst-terminal",
+  "version": "0.2.12",
+  "private": true,
+  "description": "Endless Terminal server: serial terminal, CH9329 HID, video capture with Web UI and Electron desktop packaging.",
+  "author": "Endless Sky Tech",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/terminal/electron/main.js",
+  "bin": {
+    "endlesst-terminal": "dist/terminal/index.js"
+  },
+  "files": [
+    "dist/**/*"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && python ../../scripts/copy_web.py terminal && python ../../scripts/ensure_official_cloud.py terminal",
+    "start": "node dist/terminal/index.js",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@fastify/static": "^9.1.1",
+    "@matter/main": "0.17.9",
+    "@matter/nodejs": "0.17.9",
+    "@project-chip/matter.js": "0.17.9",
+    "electron-updater": "6.8.11",
+    "fastify": "^5.8.5",
+    "ffmpeg-static": "^5.3.0",
+    "iconv-lite": "^0.7.2",
+    "node-datachannel": "^0.33.4",
+    "node-pty": "^1.1.0",
+    "serialport": "^13.0.0",
+    "ssh2": "^1.17.0",
+    "ws": "^8.20.0",
+    "zod": "4.3.6"
+  }
+}

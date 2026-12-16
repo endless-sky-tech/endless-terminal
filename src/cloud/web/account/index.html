@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Terminal · Membership</title><link rel="stylesheet" href="/account/style.css"></head>
+<body>
+  <header><a class="brand" href="/account/">Endless <span>Terminal</span></a><nav><button id="language">English</button><button id="refresh" data-i18n="refresh">刷新</button><button id="logout" hidden data-i18n="logout">退出</button></nav></header>
+  <main>
+    <section class="intro"><p class="eyebrow">ENDLESS CLOUD</p><h1 data-i18n="title">你的设备，随时连接。</h1><p data-i18n="subtitle">一个账号，管理你的设备与连接。</p></section>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section id="login-panel" class="card auth-card"><h2 data-i18n="welcome">登录你的账号</h2><p data-i18n="loginHint">在本页完成注册或登录；设备会在 Terminal 登录后自动加入账号。</p>
+      <form id="auth-form">
+        <label for="auth-username" data-i18n="username">账号</label><input id="auth-username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signup-hint" required maxlength="128">
+        <p id="signup-hint" class="muted field-hint" hidden></p>
+        <label for="auth-password" data-i18n="password">密码</label><input id="auth-password" type="password" autocomplete="current-password" aria-describedby="signup-password-hint" required maxlength="4096">
+        <p id="signup-password-hint" class="muted field-hint" hidden></p>
+        <div id="confirm-row" hidden><label for="auth-confirm" data-i18n="confirmPassword">确认密码</label><input id="auth-confirm" type="password" autocomplete="new-password" maxlength="128"></div>
+        <button id="login" class="primary" type="submit">登录</button><button id="switch-auth" class="text-button" type="button">没有账号？注册</button>
+      </form>
+    </section>
+    <section id="registration-complete" class="card registration-complete" hidden>
+      <span class="success-mark" aria-hidden="true">✓</span>
+      <h2 data-i18n="signupTitle">注册成功</h2>
+      <p data-i18n="registrationComplete">打开 Terminal 菜单栏“平台 → 账号”，使用新账号登录，当前设备会自动加入。</p>
+      <button id="view-account" type="button" data-i18n="viewAccount">查看我的账号</button>
+    </section>
+    <section id="member-panel" class="card" hidden><div class="card-heading"><h2 id="member-name"></h2><span id="plan" class="badge"></span></div><p id="expiry"></p><div class="usage"><p id="device-usage"></p><p id="channel-usage"></p><p id="relay-usage"></p><p id="upgrade-hint" class="muted"></p></div></section>
+    <section id="plans-panel" hidden><h2 data-i18n="plans">会员套餐</h2><p class="muted" data-i18n="paymentHint">月卡 / 年卡由你手动续费。金额、币种和可用支付方式在购买页面显示。</p><div id="plans" class="plans"></div></section>
+    <section id="devices-panel" hidden><div class="card-heading"><h2 data-i18n="devices">我的设备</h2></div><div id="devices" class="card"></div>
+      <p id="binding-hint" class="muted" data-i18n="pairHint">在 Terminal 菜单栏“平台 → 账号”登录，本机将自动加入账号。</p>
+    </section>
+    <section id="clients-panel" hidden><h2 data-i18n="clients">已授权的客户端</h2><p class="muted" data-i18n="clientsHint">这里是可连接你设备的电脑。撤销后会立即断开，重新访问需要再次登录授权。</p><div id="clients" class="card"></div></section>
+  </main><footer>Endless Terminal</footer><script src="/account/app.js" defer></script>
+</body></html>

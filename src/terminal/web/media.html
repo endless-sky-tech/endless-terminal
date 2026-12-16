@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terminal 音视频</title>
+<style>body{font:16px system-ui;background:#151922;color:#e6edf5;max-width:960px;margin:32px auto;padding:16px}video{width:100%;max-height:70vh;background:#000;border-radius:8px}button,select{font:inherit;padding:8px;margin:8px 8px 8px 0}label{margin-right:16px}#status{min-height:24px}</style></head>
+<body><h1>Terminal 音视频</h1><p>接收设备摄像头和麦克风；点击播放开启声音。</p>
+<select id="source" aria-label="音视频源"></select><label><input id="video-track" type="checkbox" checked>视频</label><label><input id="audio-track" type="checkbox" checked>音频</label>
+<button id="play" disabled>播放</button><button id="stop" disabled>停止</button><p id="status" role="status">正在读取音视频源…</p>
+<video id="player" autoplay playsinline controls></video>
+<script type="module" src="./media-viewer.js"></script></body></html>

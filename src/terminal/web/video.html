@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video - endlesst-terminal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="video-window-shell">
+  <main id="video-panel" class="video-window-panel">
+    <div class="video-panel-header">
+      <div class="video-panel-heading">
+        <div class="video-panel-identity">
+          <span class="video-panel-title">Video</span>
+          <span id="video-status" class="video-status" role="status" aria-live="polite">Idle</span>
+        </div>
+        <div class="video-panel-actions">
+          <button id="btn-video-fullscreen" type="button" title="Show video fullscreen">Fullscreen</button>
+          <button id="btn-video-popout" type="button" title="Return video to the main window">Return</button>
+        </div>
+      </div>
+      <div class="video-panel-controls">
+        <select id="video-device-select" aria-label="Video device">
+          <option value="">Select device...</option>
+        </select>
+        <button id="btn-video-refresh" type="button" title="Refresh video devices">Refresh</button>
+        <button id="btn-video-live" type="button" title="Toggle live feed">Live</button>
+        <button id="btn-video-capture" type="button" title="Capture one frame">Capture</button>
+      </div>
+    </div>
+    <div class="video-panel-body">
+      <div class="video-live-section">
+        <img id="video-live-img" alt="Live video feed" hidden>
+        <div id="video-live-empty" class="video-stage-message">Live feed off</div>
+      </div>
+      <div class="video-captures-section collapsed">
+        <button id="btn-video-captures-toggle" class="video-captures-toggle" type="button" aria-expanded="false">
+          <span>Captures</span>
+          <span id="video-captures-count" class="video-captures-count">0</span>
+        </button>
+        <div class="video-captures-content">
+          <div id="video-captures-list" class="captures-list"></div>
+          <div id="video-preview-empty" class="captures-empty">No captures</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="/video-window.js"></script>
+</body>
+</html>

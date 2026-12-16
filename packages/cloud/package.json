@@ -1,0 +1,26 @@
+{
+  "name": "endlesst-cloud",
+  "version": "0.2.12",
+  "private": true,
+  "description": "Endless Terminal Cloud: accounts, device directory, authorization, signaling and transparent relay.",
+  "author": "Endless Sky Tech",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "endlesst-cloud": "dist/cloud/index.js"
+  },
+  "files": [
+    "dist/**/*"
+  ],
+  "scripts": {
+    "build": "python ../../scripts/clean.py cloud && tsc -p tsconfig.json && python ../../scripts/copy_web.py cloud",
+    "start": "node dist/cloud/index.js"
+  },
+  "dependencies": {
+    "@fastify/static": "^9.1.1",
+    "fastify": "^5.8.5",
+    "jose": "^6.2.12",
+    "ws": "^8.20.0",
+    "zod": "4.3.6"
+  }
+}

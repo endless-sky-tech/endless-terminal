@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>endlesst-terminal</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/vendor/xterm.css">
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-fit.js"></script>
+  <script src="/vendor/split.min.js"></script>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.25"/><path d="m6.5 2-.4 1.4-1.2.7-1.4-.3L2 6.2l1 1.1v1.4L2 9.8l1.5 2.4 1.4-.3 1.2.7.4 1.4h3l.4-1.4 1.2-.7 1.4.3L14 9.8l-1-1.1V7.3l1-1.1-1.5-2.4-1.4.3-1.2-.7L9.5 2z"/></symbol>
+    <symbol id="icon-sidebar" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11M3.5 5h1M3.5 7.5h1"/></symbol>
+    <symbol id="icon-minimize" viewBox="0 0 16 16"><path d="M3.5 8h9"/></symbol>
+    <symbol id="icon-maximize" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="icon-serial" viewBox="0 0 16 16"><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/></symbol>
+    <symbol id="icon-ssh" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/></symbol>
+    <symbol id="icon-telnet" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c2.2 2.2 2.2 8.8 0 11M8 2.5c-2.2 2.2-2.2 8.8 0 11"/></symbol>
+    <symbol id="icon-shell" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 6.8 7 8.4 5 10M8.6 10h2.4"/></symbol>
+    <symbol id="icon-video" viewBox="0 0 16 16"><rect x="2" y="4.5" width="8.5" height="7" rx="1.5"/><path d="M10.5 7 14 5v6l-3.5-2z"/></symbol>
+    <symbol id="icon-merge" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M8 3v10M11.5 8h-7M6.5 6 4.5 8l2 2"/></symbol>
+    <symbol id="icon-profile" viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/></symbol>
+  </svg>
+
+  <div id="workspace">
+    <aside id="sidebar-shell">
+      <header class="sidebar-topbar">
+        <button id="toolbar-sidebar-toggle" class="icon-button toolbar-sidebar-toggle" type="button" aria-controls="command-sidebar" aria-expanded="true" aria-label="Hide sidebar" title="Hide sidebar"><svg class="icon" aria-hidden="true"><use href="#icon-sidebar"/></svg></button>
+        <span class="sidebar-caption">Sidebar</span>
+      </header>
+      <div id="command-sidebar">
+        <section class="sidebar-section sessions-section">
+          <div class="sidebar-heading"><span class="sidebar-title">Sessions</span><span id="session-count" class="count-badge">0</span></div>
+          <div id="session-list"></div>
+          <p id="session-list-empty" class="sidebar-empty">Your connections appear here.</p>
+          <button id="session-profiles" class="sidebar-profile-button" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-profile"/></svg><span>Saved profiles…</span></button>
+        </section>
+        <section class="sidebar-section macros-section">
+          <div class="sidebar-heading"><span class="sidebar-title">Macro</span></div>
+          <div id="macro-status" class="macro-status">Idle</div>
+          <input id="macro-name-input" type="text" placeholder="Macro name">
+          <div class="sidebar-actions">
+            <button id="btn-macro-record" title="Record outgoing serial input">Record</button>
+            <button id="btn-macro-stop" title="Stop macro recording">Stop</button>
+            <button id="btn-macro-save" title="Save recorded macro">Save</button>
+          </div>
+          <div id="macro-command-list" aria-label="Saved macros"></div>
+          <button id="target-commands-reset" type="button" hidden>显示全部操作</button>
+        </section>
+      </div>
+      <footer class="sidebar-footer">
+        <nav class="application-menu" aria-label="Application menu">
+          <button id="app-menu-button" class="app-menu-toggle" type="button" aria-label="Settings" title="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="application-menu"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Settings</span></button>
+          <div id="application-menu" class="app-menu" role="menu" aria-label="Application menu" hidden>
+            <div class="menu-root">
+              <button id="session-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="session-menu">Session</button>
+              <div id="session-menu" class="app-menu" role="menu" aria-label="Session menu" hidden>
+                <button type="button" role="menuitem" data-session-action="new">New session…</button>
+                <div class="menu-separator" role="separator"></div>
+                <button type="button" role="menuitem" data-session-action="ssh">SSH</button>
+                <button type="button" role="menuitem" data-session-action="telnet">Telnet</button>
+                <button type="button" role="menuitem" data-session-action="serial">Serial</button>
+                <button type="button" role="menuitem" data-session-action="local-shell">Local Shell</button>
+                <button type="button" role="menuitem" data-session-action="uvc">UVC Video</button>
+                <div class="menu-separator" role="separator"></div>
+                <button id="session-targets" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="targets-modal">调试档案</button>
+              </div>
+            </div>
+            <div class="menu-root">
+              <button id="view-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="view-menu">View</button>
+              <div id="view-menu" class="app-menu" role="menu" aria-label="View menu" hidden>
+                <button id="view-command-sidebar-toggle" type="button" role="menuitemcheckbox" aria-checked="true">
+                  <span class="menu-check" aria-hidden="true"></span>
+                  <span>Sidebar</span><kbd id="sidebar-shortcut-label" class="menu-shortcut">Ctrl+Shift+B</kbd>
+                </button>
+                <button id="view-split-sessions-toggle" type="button" role="menuitemcheckbox" aria-checked="false" title="Drag a tab or pane title to an edge to split. Drop in the center to merge tabs.">
+                  <span class="menu-check" aria-hidden="true"></span><span>Split sessions</span>
+                </button>
+              </div>
+            </div>
+            <div class="menu-root">
+              <button id="devices-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="devices-menu">Devices</button>
+              <div id="devices-menu" class="app-menu" role="menu" aria-label="Devices menu" hidden>
+                <button id="devices-hid-settings" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="hid-settings-modal">HID Settings</button>
+                <button id="devices-power" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="power-modal">Power switch</button>
+                <button id="devices-matter" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="matter-modal">Matter devices</button>
+                <button id="devices-media" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="media-modal">音视频流</button>
+              </div>
+            </div>
+            <div class="menu-root">
+              <button id="platform-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="platform-menu">平台</button>
+              <div id="platform-menu" class="app-menu" role="menu" aria-label="平台菜单" hidden>
+                <button id="platform-agent-pairing" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="device-access-modal">让 Agent 连接</button>
+                <button id="platform-authorized-clients" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="device-access-modal">已授权客户端</button>
+                <div class="menu-separator" role="separator"></div>
+                <button id="platform-account" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="account-modal">账号</button>
+              </div>
+            </div>
+            <div class="menu-root">
+              <button id="settings-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">Settings</button>
+              <div id="settings-menu" class="app-menu" role="menu" aria-label="Settings menu" hidden>
+                <button id="platform-connection-settings" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="platform-settings-modal">高级连接设置</button>
+                <button id="settings-permissions" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="permissions-modal">Permissions</button>
+                <button id="settings-desktop" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="desktop-settings-modal" hidden>后台运行</button>
+                <div class="menu-separator" role="separator"></div>
+                <div class="menu-label" role="presentation">Language</div>
+                <button type="button" role="menuitemradio" aria-checked="false" data-language="zh" data-no-i18n><span class="menu-check" aria-hidden="true"></span><span>简体中文</span></button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-language="en" data-no-i18n><span class="menu-check" aria-hidden="true"></span><span>English</span></button>
+              </div>
+            </div>
+            <div class="menu-root">
+              <button id="help-menu-button" class="menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="help-menu">Help</button>
+              <div id="help-menu" class="app-menu" role="menu" aria-label="Help menu" hidden>
+                <button id="help-cli" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="help-modal" data-dialog-open="help-modal">Connect with CLI</button>
+                <button id="help-update" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="terminal-update-modal" hidden>版本更新</button>
+              </div>
+            </div>
+          </div>
+        </nav>
+        <div id="link-status" class="link-status" data-state="connecting" title="WebSocket status" role="status">
+          <span class="link-dot" aria-hidden="true"></span><span id="link-label">Connecting…</span>
+        </div>
+      </footer>
+    </aside>
+
+    <div id="main-area">
+      <div id="terminal-workspace">
+        <header id="toolbar">
+          <div id="tab-strip">
+            <div id="tabs" role="tablist" aria-label="Sessions"></div>
+            <button class="icon-button" type="button" data-session-action="new" title="New session" aria-label="New session"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
+          </div>
+        </header>
+        <div id="connection-message" class="connection-message" role="status" aria-live="polite" hidden></div>
+        <main id="terminal-container">
+          <section id="terminal-welcome" class="terminal-welcome" aria-labelledby="welcome-title">
+            <div class="welcome-symbol" aria-hidden="true">&gt;_</div>
+            <h1 id="welcome-title">连接你的设备</h1>
+            <p id="welcome-hint">正在查找串口设备…</p>
+            <div class="welcome-actions">
+              <button id="welcome-connect" type="button" class="primary" data-session-action="serial">连接串口</button>
+              <button id="welcome-refresh" type="button" class="text-button">刷新设备列表</button>
+            </div>
+            <div class="session-types welcome-types">
+              <button id="welcome-ssh" type="button" data-session-action="ssh"><svg class="icon" aria-hidden="true"><use href="#icon-ssh"/></svg><strong>SSH</strong><span>Secure remote shell</span></button>
+              <button type="button" data-session-action="telnet"><svg class="icon" aria-hidden="true"><use href="#icon-telnet"/></svg><strong>Telnet</strong><span>Network device console</span></button>
+              <button type="button" data-session-action="local-shell"><svg class="icon" aria-hidden="true"><use href="#icon-shell"/></svg><strong>Local Shell</strong><span>Commands on this computer</span></button>
+              <button type="button" data-session-action="uvc"><svg class="icon" aria-hidden="true"><use href="#icon-video"/></svg><strong>UVC Video</strong><span>USB camera or capture card</span></button>
+            </div>
+            <p class="welcome-footnote">本机无需登录。远程协助或调试请打开“让 Agent 连接”。</p>
+          </section>
+        </main>
+        <div id="terminal-update-notice" class="update-notice" hidden>
+          <span id="terminal-update-notice-text" role="status"></span>
+          <button id="terminal-update-view" type="button" aria-haspopup="dialog" aria-controls="terminal-update-modal">View update</button>
+          <button id="terminal-update-dismiss" type="button" class="text-button">Dismiss update notice</button>
+        </div>
+      </div>
+      <div id="copy-status" role="status" aria-live="polite"></div>
+      <!-- 原生按钮浮层置于可拖动工作区之后，避免其点击区域被后续拖动区域覆盖。 -->
+      <div id="workspace-sidebar-actions" class="workspace-sidebar-actions" hidden></div>
+      <div id="window-controls" class="window-controls" aria-label="Window controls">
+        <button type="button" data-window-action="minimize" title="Minimize" aria-label="Minimize"><svg class="icon" aria-hidden="true"><use href="#icon-minimize"/></svg></button>
+        <button type="button" data-window-action="toggle-maximize" title="Maximize" aria-label="Maximize"><svg class="icon" aria-hidden="true"><use href="#icon-maximize"/></svg></button>
+        <button type="button" data-window-action="close" class="window-close" title="Close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="terminal-context-menu" class="context-menu" role="menu" aria-label="Terminal actions" hidden>
+    <button type="button" data-terminal-action="copy" role="menuitem">Copy selection</button>
+    <button type="button" data-terminal-action="clear" role="menuitem">Clear terminal</button>
+    <button type="button" data-terminal-action="single-view" role="menuitem">Single tab view</button>
+  </div>
+
+  <div id="macro-context-menu" class="context-menu" role="menu" aria-label="Macro actions" hidden>
+    <button type="button" data-macro-action="run" role="menuitem">Run</button>
+    <button type="button" data-macro-action="duplicate" role="menuitem">Duplicate</button>
+    <button type="button" data-macro-action="edit" role="menuitem">Edit</button>
+    <div class="menu-separator" role="separator"></div>
+    <button type="button" data-macro-action="delete" role="menuitem" class="danger-item">Delete</button>
+  </div>
+
+  <!-- 会话 -->
+  <div id="new-session-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-dialog-close></div>
+    <section class="modal-card session-chooser" role="dialog" aria-modal="true" aria-labelledby="new-session-title">
+      <div class="modal-header"><h2 id="new-session-title">New session</h2><button type="button" class="modal-close" data-dialog-close aria-label="Close">&times;</button></div>
+      <div class="modal-body">
+        <p class="settings-hint">Choose how to connect. Connections use this Terminal’s hardware and network.</p>
+        <div class="session-types">
+          <button type="button" data-session-action="ssh"><svg class="icon" aria-hidden="true"><use href="#icon-ssh"/></svg><strong>SSH</strong><span>Secure remote shell</span></button>
+          <button type="button" data-session-action="telnet"><svg class="icon" aria-hidden="true"><use href="#icon-telnet"/></svg><strong>Telnet</strong><span>Network device console</span></button>
+          <button type="button" data-session-action="serial"><svg class="icon" aria-hidden="true"><use href="#icon-serial"/></svg><strong>Serial</strong><span>USB / COM console</span></button>
+          <button type="button" data-session-action="local-shell"><svg class="icon" aria-hidden="true"><use href="#icon-shell"/></svg><strong>Local Shell</strong><span>Commands on this computer</span></button>
+          <button type="button" data-session-action="uvc"><svg class="icon" aria-hidden="true"><use href="#icon-video"/></svg><strong>UVC Video</strong><span>USB camera or capture card</span></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="ssh-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-ssh-close></div>
+    <div class="modal-card ssh-modal-card" role="dialog" aria-labelledby="ssh-modal-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="ssh-modal-title">SSH via Terminal</h2>
+        <button type="button" class="modal-close" data-ssh-close aria-label="Close">&times;</button>
+      </div>
+      <form id="ssh-connect-fields" class="modal-form">
+        <div class="modal-body">
+          <div class="ssh-target-grid">
+            <label class="modal-field ssh-host-field"><span class="modal-label">Host</span><input id="ssh-host" type="text" spellcheck="false" autocomplete="off" placeholder="192.168.1.10"></label>
+            <label class="modal-field"><span class="modal-label">Port</span><input id="ssh-port" type="text" inputmode="numeric" value="22"></label>
+            <label class="modal-field"><span class="modal-label">Username</span><input id="ssh-username" type="text" autocomplete="username"></label>
+            <label class="modal-field"><span class="modal-label">Authentication</span><select id="ssh-auth-mode"><option value="password">Password</option><option value="privateKeyPath">Terminal key file</option><option value="agent">SSH agent</option></select></label>
+            <label class="modal-field ssh-auth-field"><span id="ssh-auth-label" class="modal-label">Password</span><input id="ssh-auth-value" type="password" autocomplete="off"></label>
+          </div>
+          <div class="modal-field">
+            <label class="modal-label" for="ssh-fingerprint">Host key SHA256 fingerprint</label>
+            <div class="field-row"><input id="ssh-fingerprint" type="text" spellcheck="false" autocomplete="off" placeholder="SHA256:..."><button id="ssh-scan" type="button">Scan host key</button></div>
+          </div>
+          <label class="check-field"><input id="ssh-verified" type="checkbox"><span>I verified this fingerprint</span></label>
+          <p id="ssh-progress" class="modal-progress" role="status" hidden>Connecting…</p>
+          <div id="ssh-error" class="modal-error" role="alert" hidden></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" data-ssh-close>Cancel</button>
+          <button id="ssh-connect" type="submit" class="primary">Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="telnet-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-telnet-close></div>
+    <section class="modal-card compact-card" role="dialog" aria-modal="true" aria-labelledby="telnet-title">
+      <div class="modal-header"><h2 id="telnet-title">New Telnet session</h2><button type="button" class="modal-close" data-telnet-close aria-label="Close">&times;</button></div>
+      <form id="telnet-form" class="modal-form">
+        <div class="modal-body">
+          <div class="field-grid host-port-grid">
+            <label class="modal-field"><span class="modal-label">Host</span><input id="telnet-host" type="text" placeholder="192.168.1.10" autocomplete="off" required></label>
+            <label class="modal-field"><span class="modal-label">Port</span><input id="telnet-port" type="number" min="1" max="65535" value="23" required></label>
+          </div>
+          <p class="settings-hint">Telnet sends data without encryption. Use it on trusted networks.</p>
+          <p id="telnet-error" class="modal-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-actions"><button type="button" data-telnet-close>Cancel</button><button id="telnet-connect" type="submit" class="primary">Connect</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div id="serial-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-serial-close></div>
+    <section class="modal-card compact-card" role="dialog" aria-modal="true" aria-labelledby="serial-title">
+      <div class="modal-header"><h2 id="serial-title">New serial session</h2><button type="button" class="modal-close" data-serial-close aria-label="Close">&times;</button></div>
+      <form id="serial-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label class="modal-label" for="serial-port">Serial port</label>
+            <div class="field-row"><select id="serial-port"><option value="">Select port...</option></select><button id="serial-refresh" type="button">Refresh</button></div>
+          </div>
+          <div class="modal-field">
+            <label class="modal-label" for="serial-baud">Baud rate</label>
+            <div class="field-row">
+              <select id="serial-baud">
+                <option value="1200">1200</option>
+                <option value="4800">4800</option>
+                <option value="9600">9600</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="57600">57600</option>
+                <option value="115200" selected>115200</option>
+                <option value="230400">230400</option>
+                <option value="460800">460800</option>
+                <option value="921600">921600</option>
+                <option value="1500000">1500000</option>
+                <option value="custom">Custom...</option>
+              </select>
+              <input id="serial-baud-custom" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Custom baud rate" aria-label="Custom baud rate" autocomplete="off" hidden>
+            </div>
+          </div>
+          <p id="serial-error" class="modal-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-actions"><button type="button" data-serial-close>Cancel</button><button id="serial-connect" class="primary" type="submit" disabled>Connect</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div id="uvc-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-dialog-close></div>
+    <section class="modal-card compact-card" role="dialog" aria-modal="true" aria-labelledby="uvc-title">
+      <div class="modal-header"><h2 id="uvc-title">New UVC session</h2><button type="button" class="modal-close" data-dialog-close aria-label="Close">&times;</button></div>
+      <form id="uvc-form" class="modal-form">
+        <div class="modal-body">
+          <div class="modal-field">
+            <label class="modal-label" for="uvc-device-select">Video device</label>
+            <div class="field-row"><select id="uvc-device-select"></select><button id="uvc-refresh" type="button">Refresh</button></div>
+          </div>
+          <label class="modal-field"><span class="modal-label">Resolution</span><select id="uvc-resolution"><option value="">Device default</option><option value="640x480">640 × 480</option><option value="1280x720">1280 × 720</option><option value="1920x1080">1920 × 1080</option></select></label>
+          <p class="settings-hint">The camera must support the selected resolution. Shared capture keeps its current resolution.</p>
+          <p id="uvc-error" class="modal-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-actions"><button type="button" data-dialog-close>Cancel</button><button id="uvc-connect" class="primary" type="submit">Connect</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div id="targets-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <section class="modal-card targets-card" role="dialog" aria-modal="true" aria-labelledby="targets-title">
+      <div class="modal-header"><h2 id="targets-title">调试档案</h2><button class="modal-close" type="button" data-modal-close aria-label="关闭">&times;</button></div>
+      <div class="modal-body">
+        <p class="settings-hint">保存这块设备的连接参数，下次选择档案即可恢复。</p>
+        <label class="modal-field"><span class="modal-label">已保存的档案</span><select id="target-select"><option value="">新建档案</option></select></label>
+        <p id="target-summary" class="target-summary" aria-live="polite"></p>
+        <label class="modal-field"><span class="modal-label">名称</span><input id="target-name" type="text" maxlength="80" placeholder="例如：客厅开发板"></label>
+        <p class="settings-hint">保存当前串口、视频、HID、SSH、Telnet 参数和显示的常用操作。SSH 密码与私钥内容不会保存，应用后不会自动连接或执行操作。</p>
+        <p id="target-error" class="modal-error" role="alert" hidden></p>
+        <p id="target-status" class="settings-hint" role="status"></p>
+        <div id="target-delete-confirm" class="confirm-box" hidden><p>删除这份档案？设备与常用操作会保留。</p><div class="confirm-actions"><button id="target-delete-cancel" type="button">取消</button><button id="target-delete-confirm-button" type="button" class="danger-button">确认删除</button></div></div>
+      </div>
+      <div class="modal-actions">
+        <button id="target-delete" type="button" class="danger-button actions-start" disabled>删除</button>
+        <button id="target-save" type="button" disabled>保存当前配置</button>
+        <button id="target-apply" class="primary" type="button" disabled>应用档案</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="macro-edit-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="macro-edit-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="macro-edit-title">Edit Macro</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="modal-field">
+          <span class="modal-label">Name</span>
+          <input id="macro-edit-name" type="text" placeholder="Macro name">
+        </label>
+        <label class="modal-field">
+          <span class="modal-label">Steps (JSON)</span>
+          <textarea id="macro-edit-steps" class="code-area" spellcheck="false" rows="14" placeholder='[{"data": "hello\r\n", "delay": 0}]'></textarea>
+        </label>
+        <div id="macro-edit-error" class="modal-error" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-macro-edit-cancel" data-modal-close>Cancel</button>
+        <button type="button" id="btn-macro-edit-save" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设备 -->
+  <div id="hid-settings-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="hid-settings-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="hid-settings-title">HID Settings</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="hid-settings-grid">
+          <label class="modal-field">
+            <span class="modal-label">Keyboard COM</span>
+            <select id="hid-keyboard-port"></select>
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">Keyboard Baud</span>
+            <input id="hid-keyboard-baud" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">Mouse COM</span>
+            <select id="hid-mouse-port"></select>
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">Mouse Baud</span>
+            <input id="hid-mouse-baud" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">Mouse Abs Width</span>
+            <input id="hid-mouse-absolute-width" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4096">
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">Mouse Abs Height</span>
+            <input id="hid-mouse-absolute-height" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4096">
+          </label>
+        </div>
+        <div class="hid-calibration-panel">
+          <div class="hid-calibration-copy">
+            <span class="modal-label">Mouse Calibration</span>
+            <span id="hid-calibration-status" class="hid-calibration-status" data-status="unknown">Not checked</span>
+            <span id="hid-calibration-detail" class="hid-calibration-detail"></span>
+          </div>
+          <div class="hid-calibration-controls">
+            <label class="modal-field hid-calibration-device-field">
+              <span class="modal-label">Video Source</span>
+              <select id="hid-calibration-video-device"></select>
+            </label>
+            <button type="button" id="btn-hid-calibrate">Recalibrate</button>
+          </div>
+        </div>
+        <div id="hid-settings-error" class="modal-error" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-hid-refresh" class="actions-start">Refresh Ports</button>
+        <button type="button" data-modal-close>Cancel</button>
+        <button type="button" id="btn-hid-save" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="power-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-power-close></div>
+    <form id="power-form" class="modal-card" role="dialog" aria-labelledby="power-title" aria-modal="true">
+      <div class="modal-header"><h2 id="power-title">Power switch</h2><button type="button" class="modal-close" data-power-close aria-label="Close">&times;</button></div>
+      <div class="modal-body">
+        <div class="host-port-grid">
+          <label class="modal-field"><span class="modal-label">GSPM1B2 plug IP or hostname</span><input id="power-host" required maxlength="253" spellcheck="false" autocomplete="off" placeholder="192.168.1.50"></label>
+          <label class="modal-field"><span class="modal-label">HTTP port</span><input id="power-port" type="number" min="1" max="65535" value="80" required></label>
+        </div>
+        <output id="power-result" role="status"></output>
+        <div id="power-error" class="modal-error" role="alert" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" value="status" class="actions-start">Read status</button>
+        <button type="submit" value="on">Power on</button>
+        <button type="submit" value="off">Power off</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="matter-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-matter-close></div>
+    <div class="modal-card matter-card" role="dialog" aria-labelledby="matter-title" aria-modal="true">
+      <div class="modal-header"><h2 id="matter-title">Matter devices</h2><button type="button" class="modal-close" data-matter-close aria-label="Close">&times;</button></div>
+      <div class="modal-body">
+        <p class="settings-hint">Add the device in iPhone Home first. Open its settings, turn on pairing mode, and enter the new sharing code here.</p>
+        <form id="matter-pair-form" class="matter-pair-form">
+          <label class="modal-field"><span class="modal-label">Sharing code</span><input id="matter-pairing-code" type="password" autocomplete="off" spellcheck="false" required></label>
+          <label class="modal-field"><span class="modal-label">Device name</span><input id="matter-device-name" type="text" maxlength="128" autocomplete="off"></label>
+          <button id="matter-pair" type="submit" class="primary">Add device</button>
+        </form>
+        <p id="matter-progress" class="modal-progress" role="status" hidden></p>
+        <p id="matter-error" class="modal-error" role="alert" hidden></p>
+        <div id="matter-devices" class="matter-device-list"></div>
+      </div>
+      <div class="modal-actions"><button id="matter-refresh" type="button">Refresh</button><button type="button" data-matter-close>Close</button></div>
+    </div>
+  </div>
+
+  <div id="media-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-media-close></div>
+    <div class="modal-card media-card" role="dialog" aria-labelledby="media-title" aria-modal="true">
+      <div class="modal-header"><h2 id="media-title">设备音视频</h2><button type="button" class="modal-close" data-media-close aria-label="关闭">&times;</button></div>
+      <div class="modal-body">
+        <div class="media-controls">
+          <label class="modal-field"><span class="modal-label">音视频源</span><select id="media-source"></select></label>
+          <label class="check-field"><input id="media-video-track" type="checkbox" checked><span>视频</span></label>
+          <label class="check-field"><input id="media-audio-track" type="checkbox" checked><span>音频</span></label>
+        </div>
+        <video id="media-player" class="media-player" autoplay playsinline controls></video>
+        <p id="media-status" class="settings-hint" role="status"></p>
+      </div>
+      <div class="modal-actions"><button id="media-stop" type="button" disabled>停止</button><button id="media-play" type="button" class="primary">播放</button></div>
+    </div>
+  </div>
+
+  <!-- 平台 -->
+  <div id="account-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-account-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="account-modal-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="account-modal-title">账号</h2>
+        <button type="button" class="modal-close" data-account-close aria-label="关闭账号窗口">&times;</button>
+      </div>
+      <div class="modal-body account-panel">
+        <div id="account-identity" class="account-identity" hidden>
+          <span class="modal-label">当前设备</span>
+          <strong id="account-device-name">当前设备</strong>
+          <span id="account-member-name" hidden></span>
+        </div>
+        <p id="account-status" role="status" aria-live="polite">正在读取账号状态…</p>
+        <form id="account-login-form">
+          <label class="modal-field"><span class="modal-label">账号</span><input id="account-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="128" placeholder="输入账号"></label>
+          <label class="modal-field"><span class="modal-label">密码</span><input id="account-password" type="password" autocomplete="current-password" required maxlength="4096" placeholder="输入密码"></label>
+          <button id="account-login" class="primary" type="submit">登录</button>
+        </form>
+        <a id="account-register" class="account-link" target="_blank" rel="noopener noreferrer">没有账号？网页注册</a>
+        <div class="account-actions">
+          <button id="account-guest" type="button" disabled>暂不登录，启用免费直连</button>
+          <button id="account-retry" type="button" hidden>重试添加当前设备</button>
+          <button id="account-logout" type="button" hidden>退出登录</button>
+          <a id="account-center" class="account-action" target="_blank" rel="noopener noreferrer" hidden>账号中心</a>
+        </div>
+        <p id="account-relay-usage" class="account-hint" hidden></p>
+        <button id="account-pair" type="button" class="account-pairing" aria-haspopup="dialog" aria-controls="device-access-modal">让 Agent 连接</button>
+        <p id="account-hint" class="account-hint">本机操作无需登录。注册在网页完成，之后回到这里登录即可。</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="platform-settings-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="platform-settings-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="platform-settings-title">高级连接设置</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="关闭">&times;</button>
+      </div>
+      <div class="platform-tabs" role="tablist" aria-label="平台连接设置">
+        <button id="platform-cloud-tab" type="button" role="tab" aria-selected="true" aria-controls="platform-cloud-panel">云平台注册</button>
+        <button id="platform-auth-tab" type="button" role="tab" aria-selected="false" aria-controls="platform-auth-panel" tabindex="-1">服务端鉴权</button>
+      </div>
+      <div class="modal-body">
+        <div id="platform-auth-feedback" class="platform-panel" hidden>
+          <p id="auth-status" class="status-line" role="status">正在读取鉴权状态…</p>
+          <div id="auth-error" class="modal-error" role="alert" hidden></div>
+        </div>
+        <section id="platform-cloud-panel" class="platform-panel" role="tabpanel" aria-labelledby="platform-cloud-tab">
+          <p id="cloud-status" class="status-line" role="status">正在读取注册状态…</p>
+          <label class="cloud-enabled-field switch-row">
+            <span>启用云平台注册（启动时自动注册）</span>
+            <input id="cloud-enabled" type="checkbox" class="switch">
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">云平台类型</span>
+            <select id="cloud-mode">
+              <option value="official">官方云平台</option>
+              <option value="custom">自定义云平台</option>
+            </select>
+          </label>
+          <div id="cloud-custom-fields" hidden>
+            <label class="modal-field">
+              <span class="modal-label">云平台地址</span>
+              <input id="cloud-url" type="text" spellcheck="false" autocomplete="off" placeholder="wss://host:port">
+            </label>
+          </div>
+          <label class="modal-field">
+            <span class="modal-label">设备注册凭据</span>
+            <input id="registration-token" type="password" spellcheck="false" autocomplete="off" placeholder="由云平台管理员签发；留空可申请配对">
+          </label>
+          <label class="modal-field">
+            <span class="modal-label">设备名（留空使用主机名）</span>
+            <input id="cloud-name" type="text" spellcheck="false" autocomplete="off">
+          </label>
+          <p class="settings-hint">保存后立即生效；之后每次启动自动注册到云平台。官方云平台默认启用免费直连，无需审批；登录并绑定账号后可使用中继。</p>
+          <div id="cloud-error" class="modal-error" role="alert" hidden></div>
+          <div class="platform-panel-actions"><button type="button" id="btn-cloud-save" class="primary">保存云平台配置</button></div>
+        </section>
+        <section id="platform-auth-panel" class="platform-panel" role="tabpanel" aria-labelledby="platform-auth-tab" hidden>
+          <p class="settings-hint">首次启动已自动生成并保存秘钥，重启后继续使用。生成新秘钥后旧秘钥立即失效，远程连接会断开，请同步更新客户端。本机访问始终免秘钥。</p>
+          <div id="auth-identity-result" class="modal-field" hidden>
+            <label class="modal-label" for="auth-device-id">Device ID</label>
+            <div class="field-row"><input id="auth-device-id" type="text" class="code-field" readonly spellcheck="false" autocomplete="off"><button id="btn-auth-copy-device-id" type="button">复制 Device ID</button></div>
+          </div>
+          <div id="auth-token-result" class="modal-field" hidden>
+            <label class="modal-label" for="auth-token">秘钥</label>
+            <div class="field-row"><textarea id="auth-token" class="code-field" rows="2" readonly spellcheck="false" autocomplete="off"></textarea><button id="btn-auth-copy" type="button">复制秘钥</button></div>
+          </div>
+          <details id="auth-key-settings" class="advanced-settings">
+            <summary>更换设备访问秘钥</summary>
+            <p>更换后，已配对的远程连接会断开，需要重新配对。</p>
+            <button type="button" id="btn-auth-generate" class="danger-button">更换秘钥…</button>
+            <div id="auth-rotate-confirm" class="confirm-box" hidden>
+              <p role="alert">确定更换秘钥并断开现有远程连接？</p>
+              <div class="confirm-actions">
+                <button id="btn-auth-rotate-cancel" type="button">取消</button>
+                <button id="btn-auth-rotate-confirm" class="danger-button" type="button">更换并断开连接</button>
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+      <div class="modal-actions">
+        <button type="button" data-modal-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="device-access-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-access-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="device-access-title" aria-modal="true">
+      <div class="modal-header"><h2 id="device-access-title">让 Agent 连接</h2><button type="button" class="modal-close" data-access-close aria-label="关闭">&times;</button></div>
+      <div class="modal-body">
+        <section id="device-access-invite-panel">
+          <fieldset class="access-choices"><legend>选择访问方式</legend>
+            <label><input type="radio" name="access-mode" value="session" checked><span><strong>本次协助</strong><small>本次协助期间支持断线重连，由用户手动结束，不设使用时长限制。</small></span></label>
+            <label><input type="radio" name="access-mode" value="persistent"><span><strong>长期调试</strong><small>授权此 Agent 保存当前设备的访问权限，以后自动连接，直到你撤销。</small></span></label>
+          </fieldset>
+          <p class="settings-hint">无需登录即可直连；绑定账号后可使用月度额度内的中继。直连不计流量，不限设备数和连接数。</p>
+          <p class="settings-hint">登录或退出账号不改变已授予的设备权限。Agent 可以使用本机已开启的能力，请只邀请可信客户端。</p>
+          <div id="access-invitation" class="modal-field" hidden>
+            <p id="access-invite-expiry" role="status"></p>
+            <label for="access-invite-text">交给 Agent 的文字</label>
+            <textarea id="access-invite-text" class="code-field" rows="7" readonly spellcheck="false" autocomplete="off"></textarea>
+            <button id="access-copy" type="button">复制给 Agent</button>
+          </div>
+        </section>
+        <section id="device-access-clients-panel" hidden>
+          <p class="settings-hint">结束协助或撤销权限会立即断开该客户端；其他客户端不受影响。</p>
+          <button id="access-refresh" type="button">刷新</button>
+          <div id="access-clients" class="access-clients" aria-live="polite"></div>
+        </section>
+        <p id="access-status" class="status-line" role="status" hidden></p>
+        <div id="access-error" class="modal-error" role="alert" hidden></div>
+      </div>
+      <div class="modal-actions"><button type="button" data-access-close>关闭</button><button id="access-create" type="button" class="primary">生成邀请</button></div>
+    </div>
+  </div>
+
+  <!-- 设置 -->
+  <div id="permissions-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-permissions-close></div>
+    <div class="modal-card" role="dialog" aria-labelledby="permissions-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="permissions-title">Terminal Permissions</h2>
+        <button type="button" class="modal-close" data-permissions-close aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="settings-hint">Permissions apply to this window, the CLI and remote clients. Terminal enforces them.</p>
+        <div class="permission-list">
+          <label class="switch-row"><span>Serial</span><input type="checkbox" class="switch" data-permission="serial" checked></label>
+          <label class="switch-row"><span>HID</span><input type="checkbox" class="switch" data-permission="hid" checked></label>
+          <label class="switch-row"><span>Video / UVC</span><input type="checkbox" class="switch" data-permission="video" checked></label>
+          <label class="switch-row"><span>Audio / ALSA</span><input type="checkbox" class="switch" data-permission="audio" checked></label>
+          <label class="switch-row"><span>SSH / SFTP</span><input type="checkbox" class="switch" data-permission="ssh" checked></label>
+          <label class="switch-row"><span>Local commands / jobs / files</span><input type="checkbox" class="switch" data-permission="host" checked></label>
+          <label class="switch-row"><span>Network / Telnet / TCP forwarding</span><input type="checkbox" class="switch" data-permission="network" checked></label>
+          <label class="switch-row"><span>Power switch</span><input type="checkbox" class="switch" data-permission="power" checked></label>
+          <label class="switch-row"><span>Matter</span><input type="checkbox" class="switch" data-permission="matter" checked></label>
+        </div>
+        <label for="file-host-roots">Host file transfer directories (one absolute path per line)</label>
+        <textarea id="file-host-roots" rows="3" spellcheck="false"></textarea>
+        <label for="file-ssh-roots">SSH file transfer directories (one absolute path per line)</label>
+        <textarea id="file-ssh-roots" rows="3" spellcheck="false"></textarea>
+        <div id="permissions-error" class="modal-error" role="alert" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" data-permissions-close>Cancel</button>
+        <button type="button" id="permissions-save" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="desktop-settings-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card compact-card" role="dialog" aria-modal="true" aria-labelledby="desktop-settings-title">
+      <div class="modal-header"><h2 id="desktop-settings-title">后台运行</h2><button class="modal-close" type="button" data-modal-close aria-label="关闭">&times;</button></div>
+      <form id="desktop-settings-form" class="modal-form">
+        <div class="modal-body">
+          <label class="switch-row desktop-option"><span>关闭窗口后保持运行<small>远程连接继续保留。可从系统托盘打开窗口或退出服务。</small></span><input id="desktop-keep-running" type="checkbox" class="switch"></label>
+          <label class="switch-row desktop-option"><span>开机启动<small id="desktop-startup-hint">登录电脑后自动启动 Terminal。</small></span><input id="desktop-open-at-login" type="checkbox" class="switch"></label>
+          <p id="desktop-settings-error" class="modal-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-actions"><button type="button" data-modal-close>取消</button><button id="desktop-settings-save" class="primary" type="submit" disabled>保存</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 帮助 -->
+  <div id="help-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-dialog-close></div>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-header"><h2 id="help-title">Connect with CLI</h2><button type="button" class="modal-close" data-dialog-close aria-label="Close">&times;</button></div>
+      <div class="modal-body">
+        <p>打开“让 Agent 连接”，选择“本次协助”或“长期调试”，复制邀请交给可信 Agent。授权与账号登录独立，可以随时在“已授权客户端”结束或撤销。</p>
+        <pre class="cli-example">endlesst-cli cloud login --name official --official
+endlesst-cli device list --cloud official
+endlesst-cli device connect --device &lt;deviceId&gt; --cloud official --as my-terminal
+endlesst-cli ssh shell --help
+endlesst-cli telnet shell --host 192.168.1.10
+endlesst-cli host shell</pre>
+        <p class="settings-hint">Manage remote access in Platform → Account. Local sessions work without an account.</p>
+      </div>
+      <div class="modal-actions"><button id="help-agent-pairing" type="button" class="primary" aria-haspopup="dialog" aria-controls="device-access-modal">让 Agent 连接</button></div>
+    </section>
+  </div>
+
+  <div id="terminal-update-modal" class="modal" data-return-focus="app-menu-button" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card compact-card" role="dialog" aria-labelledby="terminal-update-title" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="terminal-update-title">Terminal 版本更新</h2>
+        <button type="button" class="modal-close" data-modal-close aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body">
+        <dl class="version-list">
+          <dt>当前版本：</dt><dd id="terminal-current-version">—</dd>
+          <dt>最新版本：</dt><dd id="terminal-latest-version">尚未检查</dd>
+        </dl>
+        <p id="terminal-update-status" class="status-line" role="status" aria-live="polite">正在检查更新…</p>
+        <p class="settings-hint">新版安装包下载并校验后，可重启并安装。当前连接和任务会停止，配置会保留。</p>
+        <div id="terminal-update-error" class="modal-error" role="alert" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" data-modal-close>关闭</button>
+        <button id="btn-terminal-update-check" type="button">检查更新</button>
+        <button id="btn-terminal-update-download" type="button" class="primary" disabled>下载新版</button>
+        <button id="btn-terminal-update-install" type="button" class="primary" hidden>重启并安装</button>
+      </div>
+    </div>
+  </div>
+
+  <template id="video-session-template">
+      <div class="video-session-panel">
+        <div class="video-panel-header">
+          <div class="video-panel-heading">
+            <div class="video-panel-identity">
+              <span class="video-panel-title">UVC Video</span>
+              <span data-video-control="video-status" class="video-status" role="status" aria-live="polite">Idle</span>
+            </div>
+            <div class="video-panel-actions">
+              <button data-video-control="btn-video-focus" type="button" title="Focus the video workspace">Focus</button>
+              <button data-video-control="btn-video-fullscreen" type="button" title="Show video fullscreen">Fullscreen</button>
+              <button data-video-control="btn-video-popout" type="button" title="Open video in a separate window">Pop out</button>
+            </div>
+          </div>
+          <div class="video-panel-controls">
+            <button data-video-control="btn-video-live" type="button" title="Toggle live feed">Live</button>
+            <button data-video-control="btn-video-capture" type="button" title="Capture one frame">Capture</button>
+          </div>
+        </div>
+        <div class="video-panel-body">
+          <div class="video-live-section">
+            <img data-video-control="video-live-img" alt="Live video feed" hidden>
+            <div data-video-control="video-live-empty" class="video-stage-message">Live feed off</div>
+          </div>
+          <div class="video-captures-section collapsed">
+            <button data-video-control="btn-video-captures-toggle" class="video-captures-toggle" type="button" aria-expanded="false">
+              <span>Captures</span>
+              <span data-video-control="video-captures-count" class="video-captures-count">0</span>
+            </button>
+            <div class="video-captures-content">
+              <div data-video-control="video-captures-list" class="captures-list"></div>
+              <div data-video-control="video-preview-empty" class="captures-empty">No captures</div>
+            </div>
+          </div>
+        </div>
+      </div>
+  </template>
+
+  <script type="module" src="/menu-bar.js"></script>
+  <script type="module" src="/power-controller.js"></script>
+  <script type="module" src="/matter-ui.js"></script>
+  <script type="module" src="/desktop-controller.js"></script>
+  <script type="module" src="/platform-settings.js"></script>
+  <script type="module" src="/terminal.js"></script>
+  <script type="module" src="/layout.js"></script>
+  <script type="module" src="/ssh-controller.js"></script>
+  <script type="module" src="/media-controller.js"></script>
+  <script type="module" src="/permissions-controller.js"></script>
+  <script type="module" src="/dialog-navigation.js"></script>
+</body>
+</html>
