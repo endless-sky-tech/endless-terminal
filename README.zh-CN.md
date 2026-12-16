@@ -34,11 +34,13 @@
 
 [源码构建](#源码构建)后可在 Linux 现场电脑运行 [Terminal Server](docs/运维/terminal-server.md)。通过附带证书的邀请，在回环、局域网或 VPN 内配对，无需运行 Cloud。管理界面保留在回环地址。用 `python scripts/terminal_service.py preview` 预览用户服务。
 
-在「让 Agent 连接」中选择观察或调试、档案和时长。用 `bench capture` 采集接收日志和画面，`bench compare` 对照报错，`bench view` 在操作电脑的浏览器中查看前后画面。限权调试者写串口或控制供电前，先执行 `bench claim`。用 `node dist/cli/index.js schema bench` 查看选项。这些功能需两端使用本仓新源码构建。
+在「让 Agent 连接」中选择观察或调试、档案和时长。用 `bench capture` 采集接收日志和画面，`bench compare` 对照报错，`bench view` 在操作电脑的浏览器中查看前后画面。限权调试者写串口或控制供电前，先执行 `bench claim`。用 `node dist/cli/index.js schema bench` 查看选项。两端都使用 0.2.13。Linux 常驻服务从源码构建。
 
 ## 快速连接
 
-当前源码基于 **0.2.12 开发版**。已有的 [AtomGit 预发布包](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.12) 和 [GitHub 下载仓库](https://github.com/endless-sky-tech/endlesst-releases/releases) 单独维护。也可以直接[从源码运行](#源码构建)。
+当前为 **0.2.13 开发版**。从 [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13) 或 [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) 下载安装包。也可以直接[从源码运行](#源码构建)。
+
+Windows x64 推荐 Setup 安装版，支持应用内更新。Portable 便携版需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64，已有用户可执行 `endlesst-cli update`。本版不含 ARM 原生包。
 
 1. 在现场 Windows 电脑启动 Terminal。首次启动默认连接官方 Cloud，可在「设置 → 高级连接设置」关闭云注册或切换到自建服务。
 2. 在「设置 → 能力权限」关闭用不到的能力。宿主机命令默认开启，持有相应权限的客户端可以使用 Terminal 进程能访问的文件、网络和硬件。
@@ -95,7 +97,7 @@ node dist/cli/index.js schema serial read
 
 - `npm run protocol:check` 检查协议，修改契约后运行 `npm run protocol:export`。
 - `npm test` 运行单元和集成测试。Linux 上可通过 `ENDLESST_TEST_TURNSERVER` 指定 coturn 的 `turnserver` 路径，启用真实 TURN 用例。
-- `npm run build:cli:executable` 构建 Linux glibc x64 或 Windows x64 的独立 CLI。桌面目录包使用 `npm run app:pack`。
+- `npm run build:cli:executable` 构建 Linux glibc x64 或 Windows x64 的独立 CLI。桌面目录包使用 `npm run app:pack`。Windows 上用 `npm run app:windows` 生成安装版和便携版，二者沿用桌面发行版配置。独立 CLI 也沿用原发行目录。
 - Windows 窗口控制和 DirectShow 采集需在对应系统上验证。Linux 桌面版处于预览阶段。嵌入式 C++ 实现、交叉编译 SDK 和系统镜像不在此仓库中。
 
 提交反馈时请附系统版本、复现步骤和预期结果，删除密钥、邀请、设备标识和截图中的敏感信息。安全问题请通过[私下报告渠道](SECURITY.md)反馈。更多内容见[文档索引](docs/README.md)。

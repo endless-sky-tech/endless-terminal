@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray, nativeImage } from 'electron';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRuntimeEndpoint } from '../../common/runtime.js';
@@ -17,7 +18,9 @@ let preferences: DesktopPreferences;
 let uiLanguage: 'zh' | 'en' = 'en';
 let creatingWindow: Promise<void> | undefined;
 // 源码版与发行版的设备身份和客户端授权分开保存。
-app.setPath('userData', join(app.getPath('appData'), 'endlesst-terminal-source-desktop'));
+const distribution = app.isPackaged &&
+  JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).endlesstDistribution === 'windows';
+if (!distribution) app.setPath('userData', join(app.getPath('appData'), 'endlesst-terminal-source-desktop'));
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
 const desktopBindHost = '127.0.0.1';
@@ -43,7 +46,7 @@ async function startDesktopServer(): Promise<DesktopServer> {
     updates: createDesktopUpdater(async () => {
       isQuitting = true;
       await stopDesktopServices();
-    }),
+    }, distribution),
     port: getPort(),
     host: desktopBindHost,
     token: process.env.ENDLESS_TERMINAL_TOKEN || undefined,

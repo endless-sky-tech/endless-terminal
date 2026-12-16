@@ -44,13 +44,13 @@ def wait_for(process, check, label):
     raise TimeoutError(label)
 
 
-def verify():
+def verify(executable=None):
     node = node_binary()
     with ExitStack() as stack:
         work = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT / 'test', prefix='.tmp-cloud-')))
         cloud, terminal = work / 'cloud', work / 'terminal'
         env = {k: v for k, v in os.environ.items() if not k.startswith(('ENDLESS_', 'ENDLESST_'))}
-        env.update(ENDLESS_TERMINAL_CONFIG_DIR=str(terminal), ENDLESS_CLOUD_CONFIG_DIR=str(cloud))
+        env.update(ENDLESST_NO_UPDATE_CHECK='1', ENDLESS_TERMINAL_CONFIG_DIR=str(terminal), ENDLESS_CLOUD_CONFIG_DIR=str(cloud))
         http = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor())
         port = free_port()
         origin = f'http://127.0.0.1:{port}'
@@ -74,7 +74,8 @@ def verify():
                 return json.load(response)
 
         def cli(*args, token=None):
-            result = subprocess.run([node, 'dist/cli/index.js', *args, '--json'], env=env, cwd=ROOT,
+            command = [str(executable)] if executable else [node, 'dist/cli/index.js']
+            result = subprocess.run([*command, *args, '--json'], env=env, cwd=ROOT,
                                     input=(token or '') + '\n', capture_output=True, text=True, encoding='utf-8', timeout=20)
             if result.returncode:
                 raise RuntimeError(f'CLI {args[0]} {args[1]} failed ({result.returncode})')
@@ -107,4 +108,7 @@ def verify():
 
 
 if __name__ == '__main__':
-    verify()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--cli', type=Path)
+    verify(parser.parse_args().cli)

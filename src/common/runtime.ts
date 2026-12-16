@@ -4,24 +4,24 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isValidDeviceId } from './identity.js';
 
-/**
- * 服务端配置目录（Windows：`%APPDATA%/endlesst-terminal-source`，Linux/macOS：`~/.config/endlesst-terminal-source`）。
- * 服务端与本机 CLI 共用，CLI 据此读取运行时端点文件。
- */
+// 独立 CLI 沿用既有发行目录。源码和开发服务使用单独目录，避免读取已安装客户端的授权。
+export const configDirectoryName = process.getBuiltinModule('node:sea')?.isSea()
+  ? 'endlesst-terminal' : 'endlesst-terminal-source';
+
 export function getDefaultConfigDir(): string {
   if (process.env.ENDLESS_TERMINAL_CONFIG_DIR) {
     return process.env.ENDLESS_TERMINAL_CONFIG_DIR;
   }
 
   if (process.platform === 'win32' && process.env.APPDATA) {
-    return join(process.env.APPDATA, 'endlesst-terminal-source');
+    return join(process.env.APPDATA, configDirectoryName);
   }
 
   if (process.platform === 'darwin') {
-    return join(homedir(), 'Library', 'Application Support', 'endlesst-terminal-source');
+    return join(homedir(), 'Library', 'Application Support', configDirectoryName);
   }
 
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'endlesst-terminal-source');
+  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), configDirectoryName);
 }
 
 export const RUNTIME_ENDPOINT_FILE = 'svr-runtime.json';

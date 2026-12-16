@@ -8,8 +8,8 @@ export class WindowsInstallerUpdater extends electronUpdater.NsisUpdater {
 }
 
 /** 安装版使用官方 NSIS 更新器；便携版继续作为手动运行的可选附件。 */
-export function createDesktopUpdater(beforeInstall: () => Promise<void>): TerminalUpdater | undefined {
-  if (!process.env.ENDLESST_RELEASE_BASE || !app.isPackaged || process.platform !== 'win32' || process.env.PORTABLE_EXECUTABLE_DIR) return undefined;
+export function createDesktopUpdater(beforeInstall: () => Promise<void>, distribution: boolean): TerminalUpdater | undefined {
+  if ((!distribution && !process.env.ENDLESST_RELEASE_BASE) || !app.isPackaged || process.platform !== 'win32' || process.env.PORTABLE_EXECUTABLE_DIR) return undefined;
   const updater = new WindowsInstallerUpdater();
   updater.requestHeaders = { 'Cache-Control': 'no-cache' };
   updater.autoDownload = false;

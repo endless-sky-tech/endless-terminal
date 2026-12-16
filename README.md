@@ -34,11 +34,13 @@ After you deploy the fix to the same board, ask Codex to repeat the checks. Have
 
 The [source build](#build-from-source) includes an optional [Terminal Server](docs/运维/terminal-server.md) for Linux. Run it on the computer attached to the board. Use a certificate-bound invitation for a loopback, LAN or VPN connection without Cloud. The management interface stays on loopback. Preview a user service with `python scripts/terminal_service.py preview` after building.
 
-For a scoped invitation, select **Observe board** or **Debug board**, a saved profile and a time limit. Use `bench capture` to collect serial RX and a frame, `bench compare` to check for an error string, and `bench view` to inspect both images in a local browser. Scoped writers must use `bench claim` before sending serial input or switching power. Run `node dist/cli/index.js schema bench` for options. Build both ends from this repository to use these features.
+For a scoped invitation, select **Observe board** or **Debug board**, a saved profile and a time limit. Use `bench capture` to collect serial RX and a frame, `bench compare` to check for an error string, and `bench view` to inspect both images in a local browser. Scoped writers must use `bench claim` before sending serial input or switching power. Run `node dist/cli/index.js schema bench` for options. Use version 0.2.13 on both ends. The Linux service runs from the source build.
 
 ## Quick start
 
-The current development version is **0.2.12**. Download the [AtomGit prerelease](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.12), browse the separate [GitHub releases repository](https://github.com/endless-sky-tech/endlesst-releases/releases), or [build from source](#build-from-source).
+The current development version is **0.2.13**. Download the [AtomGit prerelease](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13), get the same binaries from [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13), or [build from source](#build-from-source).
+
+Choose **Setup** for Windows x64 with in-app updates or **Portable** for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). To upgrade an existing standalone CLI, run `endlesst-cli update`. This release has no native ARM package.
 
 1. Start Terminal on the Windows computer connected to the board. On first launch, Terminal connects to the official Cloud by default. To disable registration or use your own Cloud, open **Settings → Advanced connection settings**.
 2. Under **Settings → Permissions**, disable any capabilities you do not need. **Host commands are enabled by default.** Clients with this permission can access files, networks, and hardware available to the Terminal process.
@@ -96,7 +98,7 @@ node dist/cli/index.js schema serial read
 
 - Run `npm run protocol:check` to validate the protocol. After changing a contract, regenerate the schema with `npm run protocol:export`.
 - Run `npm test` for unit and integration tests. On Linux, set `ENDLESST_TEST_TURNSERVER` to the path of coturn’s `turnserver` executable to include live TURN tests.
-- Use `npm run build:cli:executable` for a standalone Linux x64 (glibc) or Windows x64 CLI. Use `npm run app:pack` for an unpacked desktop app.
+- Use `npm run build:cli:executable` for a standalone Linux x64 (glibc) or Windows x64 CLI. Use `npm run app:pack` for an unpacked desktop app. On Windows, `npm run app:windows` builds the installer and portable application. Both use the existing desktop profile. The standalone CLI also reuses its installed profile.
 - Use Windows to test application window controls and DirectShow capture. The Linux desktop app is in preview. The embedded C++ implementation, cross-compilation SDKs, and system images are outside this repository.
 
 When reporting an issue, include your OS version, steps to reproduce, and expected behavior. Remove secrets, invitations, device identifiers, and sensitive details from screenshots. Report security concerns [privately](SECURITY.md). The [documentation index](docs/README.md) links to additional guides in Chinese.

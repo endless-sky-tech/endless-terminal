@@ -2,14 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const state = vi.hoisted(() => ({ dir: '', primary: true, app: null as any, windows: [] as any[], trays: [] as any[], options: null as any, serverClose: vi.fn(), startServer: vi.fn(), shutdown: vi.fn() }));
+const state = vi.hoisted(() => ({ dir: '', primary: true, packaged: false, app: null as any, windows: [] as any[], trays: [] as any[], options: null as any, serverClose: vi.fn(), startServer: vi.fn(), shutdown: vi.fn() }));
 vi.mock('../../src/terminal/server.js', () => ({ startServer: state.startServer }));
 vi.mock('../../src/common/cloud/p2p.js', () => ({ shutdownP2PRuntime: state.shutdown }));
 vi.mock('../../src/terminal/electron/desktop-updater.js', () => ({ createDesktopUpdater: () => ({}) }));
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events');
   const app = new EventEmitter() as any; state.app = app;
-  Object.assign(app, { isPackaged: false, requestSingleInstanceLock: () => state.primary, whenReady: async () => {}, getPath: () => state.dir, setPath: vi.fn(), getAppPath: () => state.dir, getLocale: () => 'zh-CN',
+  Object.defineProperty(app, 'isPackaged', { get: () => state.packaged });
+  Object.assign(app, { requestSingleInstanceLock: () => state.primary, whenReady: async () => {}, getPath: () => state.dir, setPath: vi.fn(), getAppPath: () => state.dir, getLocale: () => 'zh-CN',
     getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: vi.fn(),
     quit: vi.fn(() => { app.emit('before-quit', { preventDefault() {} }); }) });
   class BrowserWindow extends EventEmitter {
@@ -31,7 +32,7 @@ vi.mock('electron', async () => {
 });
 
 beforeEach(async () => {
-  vi.resetModules(); vi.clearAllMocks(); state.app?.removeAllListeners(); state.windows = []; state.trays = []; state.primary = true; state.options = null;
+  vi.resetModules(); vi.clearAllMocks(); state.app?.removeAllListeners(); state.windows = []; state.trays = []; state.primary = true; state.packaged = false; state.options = null;
   state.dir = await mkdtemp(join(process.cwd(), 'test/.tmp-desktop-life-'));
   await writeFile(join(state.dir, 'svr-config.json'), JSON.stringify({ agent: { enabled: false } }));
   state.serverClose.mockResolvedValue(undefined); state.shutdown.mockResolvedValue(undefined);
@@ -41,6 +42,19 @@ afterEach(async () => { state.app?.emit('before-quit', { preventDefault() {} });
 const boot = async () => { await import('../../src/terminal/electron/main.js'); await vi.waitFor(() => expect(state.windows).toHaveLength(1)); };
 
 describe('Electron 窗口与服务生命周期', () => {
+  it('Windows 发行包沿用 Electron 已有配置目录，源码包保持隔离', async () => {
+    state.packaged = true;
+    await writeFile(join(state.dir, 'package.json'), JSON.stringify({ endlesstDistribution: 'windows' }));
+    await boot();
+    expect(state.app.setPath).not.toHaveBeenCalled();
+    expect(state.options.configDir).toBe(state.dir);
+  });
+  it('普通目录包不接管已安装版本的设备身份', async () => {
+    state.packaged = true;
+    await writeFile(join(state.dir, 'package.json'), '{}');
+    await boot();
+    expect(state.app.setPath).toHaveBeenCalledWith('userData', join(state.dir, 'endlesst-terminal-source-desktop'));
+  });
   it('托盘菜单随持久语言即时切换，保持现有后台服务', async () => {
     await boot();
     expect(state.app.setPath).toHaveBeenCalledWith('userData', join(state.dir, 'endlesst-terminal-source-desktop'));

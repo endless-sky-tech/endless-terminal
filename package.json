@@ -1,6 +1,6 @@
 {
   "name": "endlesst-cli",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "private": true,
   "description": "Endless Terminal CLI, desktop gateway, device protocol and self-hosted Cloud",
   "author": "Endless Sky Tech",
@@ -67,7 +67,8 @@
     "test:platform": "vitest run test/platform",
     "test:common": "vitest run test/common",
     "test:integration": "vitest run test/integration",
-    "test:self-hosted": "python scripts/test_self_hosted.py"
+    "test:self-hosted": "python scripts/test_self_hosted.py",
+    "app:windows": "npm run build:svr && electron-builder --win nsis portable --x64 --config.extraMetadata.endlesstDistribution=windows --publish never"
   },
   "dependencies": {
     "iconv-lite": "^0.7.2",
@@ -129,6 +130,20 @@
       ],
       "icon": "build/icon.ico",
       "signAndEditExecutable": false
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://atomgit.com/endless-sky-tech/endlesst-releases/releases/latest/download"
+    },
+    "nsis": {
+      "include": "build/endlesst-installer.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Endless.Terminal-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Endless.Terminal-Portable-${version}-${arch}.${ext}"
     }
   }
 }

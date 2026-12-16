@@ -1,3 +1,4 @@
+import { configDirectoryName } from '../common/runtime.js';
 import { booleanParams, commands, flagName, paramSpec, type CommandSpec } from './commands.js';
 import { deviceMethod } from '../common/device/methods.js';
 
@@ -284,7 +285,7 @@ const topics: Record<string, { title: string; body: string[] }> = {
     body: [
       'ENDLESS_TERMINAL_CONFIG_DIR 整体覆盖平台配置目录。',
       'ENDLESS_TERMINAL_CLIENT_CONFIG 单独覆盖 CLI 凭据文件 cli-servers.json。',
-      '配置目录：Linux ~/.config/endlesst-terminal-source（遵循 XDG_CONFIG_HOME）；macOS ~/Library/Application Support/endlesst-terminal-source；Windows %APPDATA%\\endlesst-terminal-source。',
+      `配置目录：Linux ~/.config/${configDirectoryName}（遵循 XDG_CONFIG_HOME）；macOS ~/Library/Application Support/${configDirectoryName}；Windows %APPDATA%\\${configDirectoryName}。`,
       '所有设备连接按 --device 与可选 --cloud 查找配对条目。省略时使用 device select 设置的默认设备。',
     ],
   },

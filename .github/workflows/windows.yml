@@ -1,0 +1,44 @@
+name: Windows packages
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ENDLESST_NO_UPDATE_CHECK: '1'
+      ENDLESS_TERMINAL_AUTO_REGISTER: '0'
+      ENDLESST_RELEASE_BASE: https://127.0.0.1:1/releases
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.13.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install install-electron
+      - run: npm run build
+      - run: python scripts/build_cli_executable.py --output output/windows/endlesst-cli.exe
+      - run: python scripts/test_self_hosted.py --cli output/windows/endlesst-cli.exe
+      - run: npm run app:windows
+      - run: node test/windows-packages.mjs
+        env:
+          BUILD_ENVIRONMENT: ${{ runner.environment }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            output/windows/endlesst-cli.exe
+            output/windows/test-results.json
+            release/Endless.Terminal-*.exe
+            release/Endless.Terminal-*.exe.blockmap
+            release/latest.yml
