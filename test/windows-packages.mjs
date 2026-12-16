@@ -20,6 +20,8 @@ const portable = resolve(`release/Endless.Terminal-Portable-${version}-x64.exe`)
 const installed = join(root, 'installed app', 'endless-terminal.exe');
 const env = { ...process.env, ENDLESS_TERMINAL_PORT: '0', ENDLESS_TERMINAL_AUTO_REGISTER: '0',
   ENDLESST_NO_UPDATE_CHECK: '1', ENDLESST_RELEASE_BASE: 'https://127.0.0.1:1/releases' };
+// PowerShell 7 的模块路径不能直接传给 Windows PowerShell 5.1。让子进程加载自己的系统模块。
+for (const key of Object.keys(env)) if (key.toUpperCase() === 'PSMODULEPATH') delete env[key];
 async function digest(file) {
   const data = await readFile(file);
   return { sha256: createHash('sha256').update(data).digest('hex'), size: data.length };
@@ -29,7 +31,8 @@ const prefix = join(root, 'cli');
 await writeFile(cli + '.sha256', (await digest(cli)).sha256 + '  endlesst-cli.exe\n');
 execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/install.ps1',
   '-Version', version, '-Package', cli, '-Prefix', prefix], { env, timeout: 90000 });
-const cliEnv = { ...env, APPDATA: root, PATH: join(env.SystemRoot, 'System32') };
+const cliEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !['PATH', 'APPDATA'].includes(name.toUpperCase())));
+Object.assign(cliEnv, { APPDATA: root, PATH: join(process.env.SystemRoot, 'System32') });
 const installedCli = join(prefix, 'endlesst-cli.exe');
 assert.equal(execFileSync(installedCli, ['--version'], { env: cliEnv, encoding: 'utf8' }).trim(), version);
 assert.match(execFileSync(installedCli, ['schema', 'bench'], { env: cliEnv, encoding: 'utf8' }), /capture/);

@@ -29,6 +29,7 @@ jobs:
       - run: python scripts/test_self_hosted.py --cli output/windows/endlesst-cli.exe
       - run: npm run app:windows
       - run: node test/windows-packages.mjs
+        shell: cmd
         env:
           BUILD_ENVIRONMENT: ${{ runner.environment }}
       - uses: actions/upload-artifact@v4
