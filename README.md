@@ -2,7 +2,7 @@
 
 通过命令行和 AI Agent 调试远端开发板。把开发板的串口、视频采集卡和键鼠控制器接到一台现场电脑，运行 Terminal。你可以在这台电脑的桌面窗口里操作设备，也可以从另一台机器用 CLI 读取启动日志、截取画面或运行命令。
 
-[快速连接](#快速连接) · [源码构建](#源码构建) · [自建 Cloud](docs/运维/self-hosting.md) · [CLI 参考](skills/endlesst-cli/references/commands.md) · [MIT](LICENSE)
+[官网](https://www.endless-sky-tech.com/) · [Terminal 账号中心](https://terminal.endless-sky-tech.com/account/) · [快速连接](#快速连接) · [源码构建](#源码构建) · [自建 Cloud](docs/运维/self-hosting.md) · [CLI 参考](skills/endlesst-cli/references/commands.md) · [MIT](LICENSE)
 
 | 组件 | 用途 |
 | --- | --- |
@@ -26,6 +26,16 @@ endlesst-cli device status --json
 ```
 
 官方 Cloud 的游客模式支持 P2P 直连，中继需要设备绑定账号。设备和 CLI 即使在同一台电脑上也通过 Cloud 发现彼此。本地使用 Terminal 的串口和 Shell 无需登录。
+
+### 使用官方账号
+
+源码版和自行打包的桌面端首次启动默认连接 `wss://terminal.endless-sky-tech.com`。需要中继或账号设备列表时，先[注册账号](https://terminal.endless-sky-tech.com/account/?register=1)，再在 Terminal 的「设置 → 平台 → 账号」登录并绑定当前设备。操作电脑执行以下命令，按提示在浏览器中授权 CLI。
+
+```sh
+endlesst-cli cloud login
+endlesst-cli device connect
+endlesst-cli device status --json
+```
 
 ## 源码构建
 

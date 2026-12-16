@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { officialCloudUrl } from '../../src/common/cloud/official.js';
 import {
   CLOUD_PROTOCOL_VERSION,
   decodeDataFrame,
@@ -57,6 +58,16 @@ describe('cloud 控制消息', () => {
 });
 
 describe('deviceId 与 cloud 地址', () => {
+  it('官方连接默认使用 Terminal 域名，允许本机测试覆盖', () => {
+    try {
+      vi.stubEnv('ENDLESST_OFFICIAL_CLOUD_URL', undefined);
+      expect(officialCloudUrl()).toBe('wss://terminal.endless-sky-tech.com');
+      expect(normalizeCloudUrl(officialCloudUrl())).toBe('wss://terminal.endless-sky-tech.com/cloud');
+      vi.stubEnv('ENDLESST_OFFICIAL_CLOUD_URL', 'ws://127.0.0.1:38767');
+      expect(officialCloudUrl()).toBe('ws://127.0.0.1:38767');
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('generateDeviceId 生成合法唯一 ID', () => {
     for (let i = 0; i < 20; i++) expect(isValidDeviceId(generateDeviceId())).toBe(true);
     expect(isValidDeviceId('dev-xyz')).toBe(false);
