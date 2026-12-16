@@ -38,9 +38,13 @@
 
 ## 快速连接
 
-当前为 **0.2.13 开发版**。从 [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13) 或 [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) 下载安装包。也可以直接[从源码运行](#源码构建)。
+从 [GitHub 下载 **0.2.13 开发版**](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13)，或[从源码运行](#源码构建)。Windows x64 推荐 [Setup 安装版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe)，支持应用内更新。[Portable 便携版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) 需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64。本版不含 ARM 原生包。
 
-Windows x64 推荐 Setup 安装版，支持应用内更新。Portable 便携版需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64，已有用户可执行 `endlesst-cli update`。本版不含 ARM 原生包。
+已有独立 CLI 用户可执行 `endlesst-cli update --to 0.2.13`。如果 [AtomGit 镜像](https://atomgit.com/endless-sky-tech/endlesst-releases/releases) 尚未同步，可在 Linux 上临时指定 GitHub 下载。
+
+```sh
+ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.13
+```
 
 1. 在现场 Windows 电脑启动 Terminal。首次启动默认连接官方 Cloud，可在「设置 → 高级连接设置」关闭云注册或切换到自建服务。
 2. 在「设置 → 能力权限」关闭用不到的能力。宿主机命令默认开启，持有相应权限的客户端可以使用 Terminal 进程能访问的文件、网络和硬件。

@@ -38,9 +38,13 @@ For a scoped invitation, select **Observe board** or **Debug board**, a saved pr
 
 ## Quick start
 
-The current development version is **0.2.13**. Download the [AtomGit prerelease](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13), get the same binaries from [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13), or [build from source](#build-from-source).
+Download [**v0.2.13** on GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) or [build from source](#build-from-source). On Windows x64, choose [Setup](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe) for in-app updates or [Portable](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). This development release has no native ARM package.
 
-Choose **Setup** for Windows x64 with in-app updates or **Portable** for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). To upgrade an existing standalone CLI, run `endlesst-cli update`. This release has no native ARM package.
+To upgrade an existing standalone CLI to this version, run `endlesst-cli update --to 0.2.13`. If the [AtomGit mirror](https://atomgit.com/endless-sky-tech/endlesst-releases/releases) is behind, select GitHub for this command.
+
+```sh
+ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.13
+```
 
 1. Start Terminal on the Windows computer connected to the board. On first launch, Terminal connects to the official Cloud by default. To disable registration or use your own Cloud, open **Settings → Advanced connection settings**.
 2. Under **Settings → Permissions**, disable any capabilities you do not need. **Host commands are enabled by default.** Clients with this permission can access files, networks, and hardware available to the Terminal process.
