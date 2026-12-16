@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { FfmpegDshowVideoBackend, parseDshowVideoDevices } from '../../src/terminal/video/ffmpeg-backend.js';
+import { FfmpegV4l2VideoBackend, FfmpegDshowVideoBackend, parseDshowVideoDevices } from '../../src/terminal/video/ffmpeg-backend.js';
 
 describe('FfmpegDshowVideoBackend', () => {
   it('parses typed DirectShow device output from ffmpeg-static builds', () => {
@@ -109,4 +109,34 @@ describe('FfmpegDshowVideoBackend', () => {
       child.kill();
     }
   });
+});
+
+it.skipIf(process.platform !== 'linux')('V4L2 抓帧和预览都使用稳定链接，设备编号变化不改变档案 ID', async () => {
+  const { mkdtemp, mkdir, writeFile, symlink, rename, unlink, rm, readFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join((await import('node:os')).tmpdir(), 'terminal-v4l2-'));
+  try {
+    const dev = join(dir, 'dev'), sys = join(dir, 'sys'), tool = join(dir, 'ffmpeg');
+    const link = join(dev, 'v4l/by-id/capture-A');
+    await mkdir(join(dev, 'v4l/by-id'), { recursive: true });
+    await mkdir(join(sys, 'video0'), { recursive: true });
+    await writeFile(join(sys, 'video0/name'), 'HDMI capture\n');
+    await writeFile(join(dev, 'video0'), '');
+    await symlink('../../video0', link);
+    await writeFile(tool, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o700 });
+    const backend = new FfmpegV4l2VideoBackend(tool, dev, sys);
+    const [device] = await backend.listDevices();
+    expect(device).toMatchObject({ name: 'HDMI capture (video0)', alternativeName: link, backend: 'ffmpeg-v4l2' });
+    await rename(join(dev, 'video0'), join(dev, 'video4'));
+    await unlink(link); await symlink('../../video4', link);
+    expect((await backend.listDevices())[0].id).toBe(device.id);
+    const handle = backend.createStream(device);
+    expect(handle.process.spawnargs).toContain('v4l2');
+    expect(handle.process.spawnargs).toContain(link);
+    await new Promise(resolve => handle.process.once('close', resolve));
+    const output = join(dir, 'frame.jpg');
+    await writeFile(tool, '#!/bin/sh\nfor last do :; done\nprintf "%s\\n" "$@" > "$last"\n');
+    await backend.captureFrame(device, output, { timeoutMs: 2000, format: 'jpg', quality: 85 });
+    expect(await readFile(output, 'utf8')).toContain('-f\nv4l2\n-i\n' + link + '\n');
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

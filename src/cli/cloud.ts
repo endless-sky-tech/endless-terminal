@@ -1,5 +1,5 @@
 import { CliError } from './client.js';
-import { cloudConnection, openCloudDevice, publicDevice, readServers, resolveClient, saveDeviceGrant, stunServerSchema, writeServers, type CloudEntry, type ServerConfig } from './servers.js';
+import { resolveDirect, cloudConnection, openCloudDevice, publicDevice, readServers, resolveClient, saveDeviceGrant, stunServerSchema, writeServers, type CloudEntry, type ServerConfig } from './servers.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { AccessError, decodeInvitation } from '../common/device-access.js';
 import { readToken } from './token-input.js';
@@ -86,19 +86,25 @@ export async function cloudCommand(command: string, values: Record<string, unkno
     const encoded = input.trim();
     let invitation;
     try { invitation = decodeInvitation(encoded); } catch (error) { throw new CliError(error instanceof AccessError ? error.code : 'INVITE_INVALID', 'Invalid invitation.', 2); }
-    const url = validateCloudUrl(invitation.cloudUrl);
+    const direct = invitation.direct;
+    if (direct && values.transport !== undefined) throw new CliError('INVALID_ARGUMENT', '直连邀请不接受 --transport。', 2);
+    const url = direct?.url ?? validateCloudUrl(invitation.cloudUrl);
     let serverName = String(values.as ?? invitation.deviceId);
     if (!NAME_PATTERN.test(serverName)) throw new CliError('INVALID_ARGUMENT', 'Invalid device name.', 2);
     if (values.as === undefined && config.servers.some(value => value.name === serverName && value.access?.id !== invitation.id)) serverName = `${invitation.deviceId}-${invitation.id.slice(0, 8)}`;
     let entry = config.servers.find(value => value.name === serverName);
     if (entry && (entry.deviceId !== invitation.deviceId || entry.access?.id !== invitation.id)) throw new CliError('SERVER_EXISTS', 'A different authorization is already saved. Use --as with another name or remove the saved entry with device remove.', 2);
+    if (entry && (entry.direct?.url !== direct?.url || entry.direct?.certificate !== direct?.certificate))
+      throw new CliError('DEVICE_MISMATCH', '已保存的直连端点不匹配。', 3);
     if (!entry) {
       if (invitation.expiresAt <= Date.now()) throw new CliError('INVITE_EXPIRED', 'Invitation expired. Create a new invitation in Terminal.', 2);
       const cloudName = `access-${createHash('sha256').update(url).digest('hex').slice(0, 16)}`;
-      config.clouds ??= [];
-      if (!config.clouds.some(value => value.name === cloudName)) config.clouds.push({ name: cloudName, url });
-      else if (config.clouds.find(value => value.name === cloudName)?.url !== url) throw new CliError('INVALID_CONFIG', 'Cloud URL does not match.', 2);
-      entry = { name: serverName, cloud: cloudName, deviceId: invitation.deviceId, pendingInvitation: encoded,
+      if (!direct) {
+        config.clouds ??= [];
+        if (!config.clouds.some(value => value.name === cloudName)) config.clouds.push({ name: cloudName, url });
+        else if (config.clouds.find(value => value.name === cloudName)?.url !== url) throw new CliError('INVALID_CONFIG', 'Cloud URL does not match.', 2);
+      }
+      entry = { name: serverName, direct, cloud: direct ? 'direct-' + invitation.id : cloudName, deviceId: invitation.deviceId, pendingInvitation: encoded,
         access: { id: invitation.id, clientId: randomBytes(16).toString('hex'), key: randomBytes(32).toString('hex'), mode: invitation.mode,
           expiresAt: null } };
       if (values.transport !== undefined) {
@@ -108,6 +114,14 @@ export async function cloudCommand(command: string, values: Record<string, unkno
       config.servers.push(entry);
       // 先保存新密钥，设备消费邀请后即使回执丢失仍能用同一授权恢复。
       await writeServers(config);
+    }
+    if (entry.direct) {
+      const { client, caps } = await resolveDirect(entry);
+      try {
+        const latest = await readServers();
+        latest.default = serverName; await writeServers(latest);
+        return { device: publicDevice(latest.servers.find(value => value.name === serverName)!), deviceName: caps.name, version: caps.version, transport: 'direct' };
+      } finally { await client.dispose(); }
     }
     const opened = await openCloudDevice({ cloudUrl: url, cloudToken: '', deviceId: invitation.deviceId, accessCredential: entry.access,
       invitation: entry.pendingInvitation ? invitation : undefined, clientName: hostname().slice(0, 128) || 'Agent',

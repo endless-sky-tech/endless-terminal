@@ -1,27 +1,32 @@
 import { t, setText, onLanguageChange } from './i18n.js';
 
-/** 普通用户只选择访问期限；邀请与客户端管理共用设备 RPC。 */
+/** 本机签发邀请，按服务端返回的实际权限管理客户端。 */
 export function createDeviceAccessController({ rpc, root = document }) {
   const $ = id => root.getElementById(id), modal = $('device-access-modal');
+  let targets = [];
   let busy = false, generation = 0, invitation, view = 'invite', timer;
   const errors = {
+    NO_SERIAL_ID: '调试写入需要档案中可唯一识别的串口序列号。',
+    NO_TARGET: '请先保存含串口或采集源的调试档案。',
+    DIRECT_DISABLED: '请先启动私网直连服务。',
+    OFFLINE: '离线服务请使用私网直连邀请。',
     ACCESS_NOT_FOUND: '授权已不存在，请刷新列表。',
     AUTH_REQUIRED: '请先在高级连接设置中启用设备鉴权。',
   };
   const modeLabel = mode => mode === 'session' ? t('本次协助') : t('长期调试');
   function showError(error) {
     const code = error.data?.accessError ?? error.message;
-    setText($('access-error'), () => errors[code] || t('暂时无法管理设备授权，请检查连接后重试。'));
+    setText($('access-error'), () => errors[code] ? t(errors[code]) : t('暂时无法管理设备授权，请检查连接后重试。'));
     $('access-error').hidden = false;
   }
   async function action(task) {
     if (busy) return;
     busy = true; modal.setAttribute('aria-busy', 'true'); $('access-error').hidden = true;
-    for (const button of modal.querySelectorAll('button, input')) button.disabled = true;
+    for (const button of modal.querySelectorAll('button, input, select')) button.disabled = true;
     try { await task(); } catch (error) { showError(error); }
     finally {
       busy = false; modal.setAttribute('aria-busy', 'false');
-      for (const button of modal.querySelectorAll('button, input')) button.disabled = false;
+      for (const button of modal.querySelectorAll('button, input, select')) button.disabled = false;
       renderInvitation();
     }
   }
@@ -56,7 +61,7 @@ export function createDeviceAccessController({ rpc, root = document }) {
     if (current !== generation || modal.hidden || view !== 'clients') return;
     $('access-clients').replaceChildren();
     for (const client of value.clients) row(client.name,
-      [modeLabel(client.mode), client.state === 'revoked' ? t('已撤销') : client.state === 'expired' ? t('已结束')
+      [client.policy ? [client.policy.targetId, ...client.policy.actions].filter(Boolean).join(' · ') : modeLabel(client.mode), client.state === 'revoked' ? t('已撤销') : client.state === 'expired' ? t('已结束')
         : client.expiresAt === null ? client.mode === 'session' ? t('协助中，直到手动结束') : t('有效，直到撤销') : t('{0} 结束', { 0: new Date(client.expiresAt).toLocaleString() })].join(' · '),
       client.id, client.state === 'active' ? client.mode === 'session' ? t('结束协助') : t('撤销权限') : '');
     for (const invite of value.invitations.filter(item => item.state === 'pending')) row(t('尚未使用的邀请'),
@@ -75,6 +80,12 @@ export function createDeviceAccessController({ rpc, root = document }) {
     $('access-create').hidden = view !== 'invite';
     setText($('device-access-title'), () => view === 'invite' ? t('让 Agent 连接') : t('已授权客户端'));
     modal.querySelector('[name="access-mode"][value="session"]').checked = true;
+    if ($('access-scope')) {
+      $('access-scope').value = 'legacy'; $('access-restricted').hidden = true;
+      $('access-direct').checked = false;
+      modal.querySelector('.access-choices').hidden = false;
+      for (const hint of modal.querySelectorAll('#device-access-invite-panel > .settings-hint')) hint.hidden = false;
+    }
     renderInvitation(); clearInterval(timer);
     timer = setInterval(() => { if (!modal.hidden && !busy) { if (view === 'invite') renderInvitation(); else void refresh().catch(showError); } }, 2000);
     if (view === 'clients') void action(refresh);
@@ -87,9 +98,38 @@ export function createDeviceAccessController({ rpc, root = document }) {
   $('access-create').addEventListener('click', () => { void action(async () => {
     // 每次点击都表示一次明确授权；旧邀请仍可在客户端列表中取消。
     const mode = modal.querySelector('[name="access-mode"]:checked').value;
-    invitation = await rpc.call('access.invite.create', { mode });
+    const scope = $('access-scope')?.value;
+    const params = { mode };
+    if (scope && scope !== 'legacy') {
+      const target = targets.find(item => item.id === $('access-target').value);
+      const minutes = Number($('access-minutes').value);
+      if (!target || !Number.isInteger(minutes) || minutes < 1 || minutes > 43200) throw new Error('INVALID_ARGUMENT');
+      if (scope === 'debug' && !target.serial?.serialNumber) throw new Error('NO_SERIAL_ID');
+      const actions = [];
+      if (target.serial?.port) actions.push(scope === 'debug' ? 'serial.write' : 'serial.read');
+      if (target.video?.deviceId) actions.push('video.capture');
+      params.direct = $('access-direct').checked;
+      params.mode = 'session';
+      params.policy = { targetId: target.id, durationMs: minutes * 60000, actions };
+    }
+    invitation = await rpc.call('access.invite.create', params);
     setText($('access-copy'), () => t('复制给 Agent'));
   }); });
+  $('access-scope')?.addEventListener('change', () => {
+    invitation = undefined; renderInvitation();
+    const restricted = $('access-scope').value !== 'legacy';
+    $('access-restricted').hidden = !restricted;
+    modal.querySelector('.access-choices').hidden = restricted;
+    for (const hint of modal.querySelectorAll('#device-access-invite-panel > .settings-hint')) hint.hidden = restricted;
+    if (restricted) void action(async () => {
+      targets = []; $('access-target').replaceChildren();
+      const result = await rpc.call('config.targets.list');
+      targets = result.targets.filter(item => item.serial?.port || item.video?.deviceId);
+      $('access-target').replaceChildren(...targets.map(item => new Option(item.name, item.id)));
+      if (!targets.length) throw new Error('NO_TARGET');
+    });
+  });
+  $('access-restricted')?.addEventListener('input', () => { invitation = undefined; renderInvitation(); });
   $('access-refresh').addEventListener('click', () => { void action(refresh); });
   for (const radio of modal.querySelectorAll('[name="access-mode"]')) radio.addEventListener('change', () => {
     invitation = undefined; $('access-invite-text').value = ''; renderInvitation();

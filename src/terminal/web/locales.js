@@ -1,5 +1,15 @@
 // 文案以英文为键；中文原文也可以反查，避免语言切换影响协议与用户输入。
 export const messages = {
+  'Debugging requires a unique serial number in the profile.': '调试写入需要档案中可唯一识别的串口序列号。',
+  'Board ID': '板卡标识', 'Firmware version': '固件版本', 'Grant scope': '授权范围',
+  'Use device permissions (Cloud)': '沿用整机权限（Cloud）',
+  'Observe board (serial RX and snapshots)': '观察板卡（串口接收与抓帧）',
+  'Debug board (allow serial writes)': '调试板卡（允许串口写入）',
+  'Grant duration in minutes': '授权分钟数',
+  'Private connection (requires a direct listener)': '使用私网直连（需已启动直连服务）',
+  'Start the direct listener first.': '请先启动私网直连服务。',
+  'Use a direct invitation in offline mode.': '离线服务请使用私网直连邀请。',
+  'Save a profile with a serial port or video source first.': '请先保存含串口或采集源的调试档案。',
   'Assistance active until ended manually': '协助中，直到手动结束',
   'Direct access needs no sign-in. Bind this device to an account for a monthly relay allowance. Direct traffic is free; devices and connections are unlimited.': '无需登录即可直连；绑定账号后可使用月度额度内的中继。直连不计流量，不限设备数和连接数。',
   'Let Agent connect': '让 Agent 连接', 'Authorized clients': '已授权客户端', 'Advanced connection settings': '高级连接设置',

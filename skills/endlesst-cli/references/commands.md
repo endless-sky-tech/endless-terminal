@@ -2,6 +2,15 @@
 
 先用 `endlesst-cli schema` 获取可用命令，`endlesst-cli schema <命令路径>` 获取该层子命令或具体操作的选项和输入定义。以下端口与设备名称只是示例，执行前从当前服务枚举实际值。
 
+## 调试工作站
+
+现场按 [Terminal Server 指南](https://github.com/endless-sky-tech/endless-terminal/blob/master/docs/运维/terminal-server.md) 建档和签发邀请。私网邀请也用 `device connect --invite-stdin --as bench` 配对，按保存的名称选设备，不加 Cloud 或传输选项。以下命令可通过 `schema bench` 查询。
+
+- `bench status --device bench --id <档案UUID>` 查看控制者。限权客户端写入前用 `bench claim`，结束用 `bench release`，同样指定设备和档案。
+- `bench capture --device bench --id <档案UUID> --output <私有目录>` 采集，附加 `--input <上次文件>` 续读。同一设备、档案、板卡和外设才能对比。
+- `bench compare --input <基线文件> --to <复测文件> --pattern <故障原文>` 输出脱敏摘要。日志特征未重现仍需确认画面。用 `bench view --device bench --id <档案UUID> --input <基线文件>` 在本机浏览器复核当前状态。
+- `bench prune --output <私有目录> --days 7 --max-mib 500` 先预览。经确认后加 `--apply` 才执行删除。
+
 ## 智鸟 HTTP 电源开关
 
 ```text
@@ -164,7 +173,7 @@ endlesst-cli ssh shell --host 192.168.1.10 --username root --host-key-sha256 "SH
 
 ## 首次连接账号设备
 
-每台 Terminal 用持久 deviceId（`dev-` 加 16 位小写 hex）标识。同机与跨机器均经 Cloud，不提供 Terminal 地址直连或本机端口自动发现。先从 Terminal 菜单栏“平台 → 账号”打开账号窗口，网页注册后在 Terminal 登录并自动绑定，再在 CLI 登录同一账号：
+每台 Terminal 用持久 deviceId（`dev-` 加 16 位小写 hex）标识。默认由 Cloud 协商。私网直连须有现场签发的直连邀请，明确选择已保存的条目。先从 Terminal 菜单栏“平台 → 账号”打开账号窗口，网页注册后在 Terminal 登录并自动绑定，再在 CLI 登录同一账号：
 
 ```text
 endlesst-cli cloud login
@@ -179,7 +188,7 @@ endlesst-cli device select --name office
 
 账号 `device connect` 使用当前客户端授权，不需要设备秘钥；加 `--token-prompt` 或 `--token-stdin` 会被拒绝。仅一台设备时自动选中，多台时交互选择，非交互任务显式指定名称或 ID。同名设备不随机选择。首次账号条目默认名为 `terminal`、`terminal-2` 等，已配对设备默认沿用原条目名，也可用 `--as` 自定义。成功后设置默认设备。
 
-设备操作可用 `--device <deviceId>`、已保存的条目名称或默认设备；多设备任务始终显式指定目标。同一 ID 有多个 Cloud 配对时加 `--cloud <名称>`。无配对条目或默认设备时明确报错，不回落本机。`--url` 只配置 Cloud 基地址，例子不附加 `/cloud`；CLI 会补全 WebSocket 路径。`--server`、`server add` 和 Terminal 地址连接已移除。
+设备操作可用 `--device <deviceId>`、已保存的条目名称或默认设备；多设备任务始终显式指定目标。同一 ID 有多个 Cloud 配对时加 `--cloud <名称>`。无配对条目或默认设备时明确报错，不回落本机。`--url` 只配置 Cloud 基地址，例子不附加 `/cloud`；CLI 会补全 WebSocket 路径。`--server`、`server add` 和任意 Terminal 地址参数已移除。
 
 `cloud logout --name cloud` 先撤销当前客户端再清除本机登录；账号中心也可撤销对应操作电脑并断开其连接。购买尚未开放，账号设备与连接额度以 Cloud 配置为准。
 

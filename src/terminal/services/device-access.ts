@@ -3,13 +3,16 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AccessError, accessCredentialSchema, accessIdSchema, accessKeySchema, accessModeSchema,
-  INVITATION_TTL_MS, encodeInvitation, openInvitationProof, verifyAccessProof,
+  accessPolicySchema, type AccessPolicy, type DirectEndpoint, INVITATION_TTL_MS, encodeInvitation, openInvitationProof, verifyAccessProof,
   type AccessChallenge, type AccessGrant, type AccessProof, type AccessRequest } from '../../common/device-access.js';
 import { credentialHash } from '../../common/cloud/member-access.js';
 
-const invitationSchema = z.object({ id: accessIdSchema, secret: accessKeySchema.optional(), mode: accessModeSchema,
+const restrictions = {
+  direct: z.boolean().optional(), policy: accessPolicySchema.optional(), binding: accessKeySchema.optional(),
+};
+const invitationSchema = z.object({ ...restrictions, id: accessIdSchema, secret: accessKeySchema.optional(), mode: accessModeSchema,
   expiresAt: z.number().int(), state: z.enum(['pending', 'used', 'revoked']) }).strict();
-const grantSchema = accessCredentialSchema.extend({ name: z.string().min(1).max(128), createdAt: z.number().int(),
+const grantSchema = accessCredentialSchema.extend({ ...restrictions, name: z.string().min(1).max(128), createdAt: z.number().int(),
   ended: z.enum(['ACCESS_REVOKED', 'ACCESS_EXPIRED']).optional() }).strict();
 const savedSchema = z.object({ version: z.literal(1), invitations: z.array(invitationSchema), grants: z.array(grantSchema) }).strict();
 type Saved = z.infer<typeof savedSchema>;
@@ -47,47 +50,57 @@ export class DeviceAccessService {
     return grant;
   }
   requireGrant(id: string, clientId: string): AccessGrant {
-    const { key: _key, name: _name, createdAt: _at, ended: _ended, ...grant } = this.grant(id, clientId); return grant;
+    const { mode, expiresAt } = this.grant(id, clientId);
+    return { id, clientId, mode, expiresAt };
+  }
+  authenticate(token: string, clientId: string | undefined, direct = false) {
+    if (!clientId || !token) return;
+    const hash = Buffer.from(credentialHash(token), 'hex');
+    const value = this.value.grants.find(item => Boolean(item.direct) === direct && item.clientId === clientId
+      && timingSafeEqual(hash, Buffer.from(credentialHash(item.key), 'hex')));
+    if (!value) return;
+    try { this.grant(value.id, clientId); } catch { return; }
+    return { id: value.id, clientId, expiresAt: value.expiresAt, policy: value.policy, binding: value.binding };
   }
   accepts(token: string, clientId: string | undefined): boolean {
-    if (!clientId || !token) return false;
-    const hash = Buffer.from(credentialHash(token), 'hex');
-    return this.value.grants.some(value => {
-      try { const grant = this.grant(value.id, clientId); return timingSafeEqual(hash, Buffer.from(credentialHash(grant.key), 'hex')); }
-      catch { return false; }
-    });
+    return Boolean(this.authenticate(token, clientId));
   }
   list() {
-    return { clients: this.value.grants.map(({ key: _key, ended, ...value }) => ({ ...value,
+    return { clients: this.value.grants.map(({ key: _key, ended, binding: _binding, direct: _direct, ...value }) => ({ ...value,
       state: ended === 'ACCESS_REVOKED' ? 'revoked' as const : ended || value.expiresAt !== null && value.expiresAt <= Date.now() ? 'expired' as const : 'active' as const })),
-    invitations: this.value.invitations.map(({ secret: _secret, ...value }) => ({ ...value,
+    invitations: this.value.invitations.map(({ secret: _secret, policy: _policy, binding: _binding, direct: _direct, ...value }) => ({ ...value,
       state: value.state === 'pending' && value.expiresAt <= Date.now() ? 'expired' as const : value.state })) };
   }
-  create(mode: 'session' | 'persistent', cloudUrl: string) {
+  create(mode: 'session' | 'persistent', cloudUrl: string, policy?: AccessPolicy, binding?: string, direct?: DirectEndpoint) {
     return this.serial(async () => {
       const now = Date.now(), invitations = this.value.invitations.filter(value => value.expiresAt > now);
       const invitation = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), mode, expiresAt: now + INVITATION_TTL_MS };
-      await this.save({ ...this.value, invitations: [...invitations, { ...invitation, state: 'pending' }] });
-      return { invitation: encodeInvitation({ format: 'endlesst.invite/1', deviceId: this.deviceId, cloudUrl, ...invitation }), mode, expiresAt: invitation.expiresAt };
+      if (direct && !policy) throw new AccessError('ACCESS_DENIED');
+      const encoded = encodeInvitation({ format: 'endlesst.invite/1', deviceId: this.deviceId, cloudUrl, direct, ...invitation });
+      if (encoded.length > 8192) throw new AccessError('INVITE_INVALID');
+      await this.save({ ...this.value, invitations: [...invitations, { ...invitation, policy, binding, direct: direct ? true : undefined, state: 'pending' }] });
+      return { invitation: encoded, mode, expiresAt: invitation.expiresAt };
     });
   }
-  verify(access: AccessRequest, challenge: AccessChallenge, proof: AccessProof): Promise<AccessGrant> {
+  verify(access: AccessRequest, challenge: AccessChallenge, proof: AccessProof, direct = false): Promise<AccessGrant> {
     return this.serial(async () => {
       if (challenge.deviceId !== this.deviceId) throw new AccessError('ACCESS_DENIED');
       if (access.kind === 'grant') {
         const grant = this.grant(access.id, access.clientId);
-        if (!verifyAccessProof(grant.key, access, challenge, proof)) throw new AccessError('ACCESS_DENIED');
+        if (Boolean(grant.direct) !== direct || !verifyAccessProof(grant.key, access, challenge, proof)) throw new AccessError('ACCESS_DENIED');
         return this.requireGrant(access.id, access.clientId);
       }
       const invitation = this.value.invitations.find(value => value.id === access.id);
-      if (!invitation) throw new AccessError('INVITE_INVALID');
+      if (!invitation || Boolean(invitation.direct) !== direct) throw new AccessError('INVITE_INVALID');
       if (invitation.state === 'used') throw new AccessError('INVITE_USED');
       if (invitation.state === 'revoked') throw new AccessError('ACCESS_REVOKED');
       if (invitation.expiresAt <= Date.now()) throw new AccessError('INVITE_EXPIRED');
       if (!invitation.secret) throw new AccessError('INVITE_INVALID');
       const { key, name } = openInvitationProof(invitation.secret, access, challenge, proof), now = Date.now();
+      if (this.value.grants.some(item => item.key === key)) throw new AccessError('ACCESS_DENIED');
       const grant: Grant = { id: access.id, clientId: access.clientId, key, name, mode: invitation.mode, createdAt: now,
-        expiresAt: null };
+        direct: direct || undefined, policy: invitation.policy, binding: invitation.binding,
+        expiresAt: invitation.policy ? now + invitation.policy.durationMs : null };
       const grants = this.value.grants.filter(value => !value.ended || value.createdAt > now - 24 * 60 * 60_000);
       await this.save({ version: 1, invitations: this.value.invitations.map(value => value.id === invitation.id
         ? { id: value.id, mode: value.mode, expiresAt: value.expiresAt, state: 'used' } : value), grants: [...grants, grant] });

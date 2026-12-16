@@ -16,6 +16,8 @@ function localField(info: ParamSpec) {
 }
 
 export function payloadSchema(item: CommandDoc) {
+  if (item.command === 'access invite') return deviceMethod('access.invite.create')!.params;
+  if (item.command === 'access configure') return deviceMethod('config.targets.save')!.params;
   const spec = commands.find(entry => entry.command === item.command);
   const fields = spec?.params ?? (item.command === 'serial watch' ? ['port'] : undefined);
   if (!fields) return;

@@ -30,6 +30,7 @@ const MAX_RELAY_BUFFERED_BYTES = 16 * 1024 * 1024;
 export const INVALID_PLATFORM_URL = '云平台地址无效：远程地址须为 wss://，本机可用 ws://。';
 
 export interface AgentManagerOptions {
+  offline?: boolean;
   access?: DeviceAccessService;
   memberGrants?: import('../../common/cloud/member-access.js').MemberGrants;
   configStore: AppConfigStore;
@@ -105,6 +106,7 @@ export class AgentManager {
   constructor(private readonly options: AgentManagerOptions) {}
 
   async start(): Promise<void> {
+    if (this.options.offline) return;
     let config = await this.options.configStore.readAgentConfig();
     this.enabled = config.enabled;
     this.stopped = false;
@@ -158,6 +160,7 @@ export class AgentManager {
 
   /** 合并写入 agent 配置并立即按新配置重连；cloud 地址非法时抛错且不改配置。 */
   async configure(patch: Partial<AgentConfig>): Promise<AgentConfig> {
+    if (this.options.offline) throw new Error("Offline mode");
     const current = await this.options.configStore.readAgentConfig();
     const next: AgentConfig = {
       enabled: patch.enabled ?? current.enabled,
@@ -177,7 +180,8 @@ export class AgentManager {
 
   /** 供本机管理界面读取完整 agent 配置（含设备注册凭据，仅限 localhost 管理入口暴露）。 */
   async readConfig(): Promise<AgentConfig> {
-    return this.options.configStore.readAgentConfig();
+    const config = await this.options.configStore.readAgentConfig();
+    return this.options.offline ? { ...config, enabled: false } : config;
   }
 
   /**

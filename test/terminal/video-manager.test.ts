@@ -77,6 +77,17 @@ describe('VideoManager', () => {
     return { root, backend, manager };
   }
 
+  it('限权抓帧拒绝同名替换和重复标识，未读取其他采集卡', async () => {
+    const { manager, backend } = createManager();
+    await manager.listDevices();
+    const original = backend.devices[0];
+    backend.devices = [{ ...original, id: 'replacement' }];
+    await expect(manager.captureFrame({ deviceId: original.id }, true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    backend.devices = [original, original];
+    await expect(manager.captureFrame({ deviceId: original.id }, true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(backend.captures).toHaveLength(0);
+  });
+
   it('lists video devices through the backend', async () => {
     const { manager } = createManager();
 

@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 
-export type VideoBackendName = 'ffmpeg-dshow';
+export type VideoBackendName = 'ffmpeg-dshow' | 'ffmpeg-v4l2';
 
 export interface VideoDevice {
   id: string;

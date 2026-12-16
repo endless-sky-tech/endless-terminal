@@ -18,6 +18,8 @@ export function createTargetsController({ rpc, capture, apply }) {
   }
   function fill() {
     const target = selected(); name.value = target?.name || '';
+    byId('target-board').value = target?.boardId || '';
+    byId('target-firmware').value = target?.firmware || '';
     confirmation.hidden = true; error.hidden = true; setText(status, () => '');
     setText(byId('target-summary'), () => target ? [target.serial && t("Serial {0} · {1}", { 0: target.serial.port, 1: target.serial.baudRate }), target.video && t("Video {0}", { 0: target.video.name || target.video.deviceId }),
       (target.hid?.keyboard.port || target.hid?.mouse.port) && t('HID 已配置'), target.ssh && `SSH ${target.ssh.username}@${target.ssh.host}`, target.telnet && `Telnet ${target.telnet.host}:${target.telnet.port}`, target.commandIds?.length && t("{0} actions", { 0: target.commandIds.length })].filter(Boolean).join('；') || t('尚未设置连接参数') : t('先在新建会话的对话框里填好串口、SSH 等参数并配置 HID，再保存当前配置。'));
@@ -49,7 +51,8 @@ export function createTargetsController({ rpc, capture, apply }) {
   select.addEventListener('change', fill);
   save.addEventListener('click', () => void run(async () => {
     const title = name.value.trim(); if (!title) throw new Error(t('请为档案填写一个名称。'));
-    const target = { ...await capture(), id: selected()?.id || crypto.randomUUID(), name: title };
+    const target = { ...await capture(), power: selected()?.power,
+      boardId: byId('target-board').value.trim() || undefined, firmware: byId('target-firmware').value.trim() || undefined, id: selected()?.id || crypto.randomUUID(), name: title };
     const result = await rpc.call('config.targets.save', { target });
     targets = [...targets.filter(value => value.id !== result.target.id), result.target]; render(result.target.id); setText(status, () => t('已保存，下次可直接选择这个档案。'));
   }));

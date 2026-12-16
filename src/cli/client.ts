@@ -58,7 +58,7 @@ export class DeviceClient {
    */
   dispose = async (): Promise<void> => { await this.closeSharedSocket(); };
   /** cloud 连接实际采用的数据通道；严格 P2P 探测成功后才标记为 p2p。 */
-  transport?: 'relay' | 'p2p' | 'turn';
+  transport?: 'relay' | 'p2p' | 'turn' | 'direct';
   connectionDiagnostics?: () => ConnectionDiagnostics;
   /** 已配对条目的 deviceId；system.capabilities 返回不同 ID 时拒绝继续操作。 */
   expectedDeviceId?: string;
@@ -77,7 +77,7 @@ export class DeviceClient {
   private readonly pendingCalls = new Map<string, { resolve: (value: unknown) => void; reject: (error: CliError) => void; timer: NodeJS.Timeout }>();
   private disposed = false;
 
-  constructor(address: string, private readonly token?: string) {
+  constructor(address: string, private readonly token?: string, private readonly tls?: import('ws').ClientOptions) {
     try {
       this.url = new URL(address);
       if (!['http:', 'https:', 'ws:', 'wss:'].includes(this.url.protocol) || this.url.username || this.url.password || this.url.search || this.url.hash) throw new Error();
@@ -152,7 +152,7 @@ export class DeviceClient {
     return new Promise<WebSocket>((resolve, reject) => {
       const socket = new WebSocket(this.socketUrl(), this.protocols(), {
         handshakeTimeout: Math.min(12_000, timeoutMs),
-        headers: this.headers(),
+        ...this.tls, headers: this.headers(),
       });
       let settled = false;
       const timer = setTimeout(() => {
@@ -268,7 +268,7 @@ export class DeviceClient {
 
   setRelayBudget(limit?: number): void {
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0)) throw new CliError('INVALID_ARGUMENT', 'Relay budget must be a nonnegative integer.', 2);
-    this.byteBudget = limit !== undefined && this.transport !== 'p2p' && this.transport !== undefined ? { start: this.traffic.sentBytes + this.traffic.receivedBytes, limit } : undefined;
+    this.byteBudget = limit !== undefined && this.transport !== 'direct' && this.transport !== 'p2p' && this.transport !== undefined ? { start: this.traffic.sentBytes + this.traffic.receivedBytes, limit } : undefined;
   }
   private countBytes(bytes: number, outgoing: boolean): void {
     if (!outgoing) this.traffic.receivedBytes += bytes;
@@ -378,7 +378,7 @@ export class DeviceClient {
   async watch(port: string, durationMs: number | undefined, onEvent: (event: unknown) => void): Promise<void> {
     const sessionId = await this.resolveSession(port);
     await new Promise<void>((resolve, reject) => {
-      const socket = new WebSocket(this.socketUrl(), this.protocols(), { handshakeTimeout: 10_000, headers: this.headers() });
+      const socket = new WebSocket(this.socketUrl(), this.protocols(), { handshakeTimeout: 10_000, ...this.tls, headers: this.headers() });
       const pending = new Map<string, Record<string, unknown>>();
       let streamId: string | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -451,7 +451,7 @@ export class DeviceClient {
       if (!session || !['ssh', 'host', 'telnet'].includes(session.kind)) throw new CliError('INVALID_ARGUMENT', 'Use session attach for SSH, Telnet or host shells.', 2);
     }
     await new Promise<void>((resolve, reject) => {
-      const socket = new WebSocket(this.socketUrl(), this.protocols(), { handshakeTimeout: 10_000, headers: this.headers() });
+      const socket = new WebSocket(this.socketUrl(), this.protocols(), { handshakeTimeout: 10_000, ...this.tls, headers: this.headers() });
       let streamId: string | undefined;
       let nextId = 1;
       let sequence = 0;

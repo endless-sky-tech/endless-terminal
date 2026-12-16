@@ -10,7 +10,7 @@ import { matterDeviceSchema, matterSnapshotSchema, matterNodeIdSchema, matterPat
 import { mediaConfigSchema, mediaIceServerSchema, mediaSessionSchema, mediaSourceInfoSchema } from './media.js';
 import { desktopCaptureParams, desktopCaptureResult, desktopInspectParams, desktopInspectResult, desktopWindowsParams, desktopWindowsResult,
   desktopInputParams, desktopInputResult } from './desktop.js';
-import { accessIdSchema, accessListSchema, accessModeSchema } from '../device-access.js';
+import { accessIdSchema, accessListSchema, accessModeSchema, inviteParams } from '../device-access.js';
 
 /**
  * `endlesst.device/1` 的参数与结果 schema。服务端 RpcGateway 用它做入口校验，
@@ -223,6 +223,10 @@ export const deviceMethods: readonly DeviceMethodSpec[] = [
   { name: 'media.session.candidate', params: z.object({ sessionId: sessionIdSchema, candidate: z.string().min(1).max(2048), mid: z.string().min(1).max(64) }).strict(), result: z.object({ accepted: z.literal(true) }).strict() },
   { name: 'media.session.status', params: z.object({ sessionId: sessionIdSchema }).strict(), result: z.object({ session: mediaSessionSchema, candidates: z.array(z.object({ candidate: z.string(), mid: z.string() }).strict()).max(128), gatheringComplete: z.boolean() }).strict() },
   { name: 'media.session.close', params: z.object({ sessionId: sessionIdSchema }).strict(), result: z.object({ closed: z.literal(true) }).strict() },
+  { name: 'bench.control', params: z.object({ targetId: z.uuid(),
+      action: z.enum(['status', 'claim', 'release', 'takeover']), durationMs: z.number().int().min(1000).max(900000).optional() }).strict(),
+    result: z.object({ resources: z.array(z.object({ kind: z.enum(['serial', 'power']), owner: z.string().optional(),
+      expiresAt: z.number().int().positive().optional(), mine: z.boolean() }).strict()) }).strict() },
   { name: 'config.targets.list', params: emptyParams, result: z.object({ targets: z.array(targetSchema).max(100) }).strict() },
   { name: 'config.targets.save', params: z.object({ target: targetSchema }).strict(), result: z.object({ target: targetSchema }).strict(), resource: () => 'config:file' },
   { name: 'config.targets.delete', params: z.object({ id: z.string().uuid() }).strict(), result: z.object({ removed: z.boolean() }).strict(), resource: () => 'config:file' },
@@ -238,7 +242,7 @@ export const deviceMethods: readonly DeviceMethodSpec[] = [
   { name: 'account.login', params: accountLoginSchema, result: accountStatusSchema, resource: () => 'account:session' },
   { name: 'account.logout', params: emptyParams, result: accountStatusSchema, resource: () => 'account:session' },
   { name: 'account.bind', params: emptyParams, result: accountStatusSchema, resource: () => 'account:session' },
-  { name: 'access.invite.create', params: z.object({ mode: accessModeSchema }).strict(),
+  { name: 'access.invite.create', params: inviteParams,
     result: z.object({ invitation: z.string().max(8192), mode: accessModeSchema, expiresAt: z.number().int() }).strict(), resource: () => 'access:grants' },
   { name: 'access.clients.list', params: emptyParams, result: accessListSchema },
   { name: 'access.revoke', params: z.object({ id: accessIdSchema }).strict(), result: z.object({ revoked: z.literal(true) }).strict(), resource: () => 'access:grants' },

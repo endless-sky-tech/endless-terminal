@@ -243,7 +243,7 @@ export const deviceMethodNames = [
   'system.update.check', 'system.update.download', 'system.update.install',
   'system.desktop.get', 'system.desktop.set',
   'desktop.windows', 'desktop.capture', 'desktop.inspect', 'desktop.input',
-  'config.targets.list', 'config.targets.save', 'config.targets.delete',
+  'bench.control', 'config.targets.list', 'config.targets.save', 'config.targets.delete',
   'port.list',
   'session.open', 'session.attach', 'session.inspect', 'session.close', 'session.list', 'session.watch', 'session.join', 'session.resize',
   'stream.open', 'stream.credit', 'stream.close', 'stream.shutdown',

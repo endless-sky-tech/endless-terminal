@@ -30,6 +30,12 @@
 | [Terminal Cloud](src/cloud/) | 设备注册、授权、连接协商与中继，可自行部署 |
 | [设备协议](protocol/device.json) | WebSocket 上的设备 RPC，方法、参数和返回值由 [TypeScript 契约](src/common/device/) 定义 |
 
+## 离线与共享实验室
+
+[源码构建](#源码构建)后可在 Linux 现场电脑运行 [Terminal Server](docs/运维/terminal-server.md)。通过附带证书的邀请，在回环、局域网或 VPN 内配对，无需运行 Cloud。管理界面保留在回环地址。用 `python scripts/terminal_service.py preview` 预览用户服务。
+
+在「让 Agent 连接」中选择观察或调试、档案和时长。用 `bench capture` 采集接收日志和画面，`bench compare` 对照报错，`bench view` 在操作电脑的浏览器中查看前后画面。限权调试者写串口或控制供电前，先执行 `bench claim`。用 `node dist/cli/index.js schema bench` 查看选项。这些功能需两端使用本仓新源码构建。
+
 ## 快速连接
 
 当前源码基于 **0.2.12 开发版**。已有的 [AtomGit 预发布包](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.12) 和 [GitHub 下载仓库](https://github.com/endless-sky-tech/endlesst-releases/releases) 单独维护。也可以直接[从源码运行](#源码构建)。
@@ -44,7 +50,7 @@ endlesst-cli device connect --invite-stdin
 endlesst-cli device status --json
 ```
 
-官方 Cloud 的游客模式支持 P2P 直连，中继需要设备绑定账号。设备和 CLI 即使在同一台电脑上也通过 Cloud 发现彼此。本地使用 Terminal 的串口和 Shell 无需登录。
+官方 Cloud 的游客模式支持 P2P 直连，中继需要设备绑定账号。默认配对流程在同机时也通过 Cloud 发现设备。本地使用 Terminal 的串口和 Shell 无需登录。
 
 ### 使用官方账号
 

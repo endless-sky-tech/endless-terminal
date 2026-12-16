@@ -318,6 +318,8 @@
       <div class="modal-body">
         <p class="settings-hint">保存这块设备的连接参数，下次选择档案即可恢复。</p>
         <label class="modal-field"><span class="modal-label">已保存的档案</span><select id="target-select"><option value="">新建档案</option></select></label>
+        <label class="modal-field"><span class="modal-label">板卡标识</span><input id="target-board" type="text" maxlength="128"></label>
+        <label class="modal-field"><span class="modal-label">固件版本</span><input id="target-firmware" type="text" maxlength="128"></label>
         <p id="target-summary" class="target-summary" aria-live="polite"></p>
         <label class="modal-field"><span class="modal-label">名称</span><input id="target-name" type="text" maxlength="80" placeholder="例如：客厅开发板"></label>
         <p class="settings-hint">保存当前串口、视频、HID、SSH、Telnet 参数和显示的常用操作。SSH 密码与私钥内容不会保存，应用后不会自动连接或执行操作。</p>
@@ -596,6 +598,18 @@
           </fieldset>
           <p class="settings-hint">无需登录即可直连；绑定账号后可使用月度额度内的中继。直连不计流量，不限设备数和连接数。</p>
           <p class="settings-hint">登录或退出账号不改变已授予的设备权限。Agent 可以使用本机已开启的能力，请只邀请可信客户端。</p>
+          <label class="modal-field"><span class="modal-label">授权范围</span>
+            <select id="access-scope">
+              <option value="legacy">沿用整机权限（Cloud）</option>
+              <option value="observe">观察板卡（串口接收与抓帧）</option>
+              <option value="debug">调试板卡（允许串口写入）</option>
+            </select>
+          </label>
+          <div id="access-restricted" hidden>
+            <label class="modal-field"><span class="modal-label">调试档案</span><select id="access-target"></select></label>
+            <label class="modal-field"><span class="modal-label">授权分钟数</span><input type="number" min="1" max="43200" value="60" id="access-minutes"></label>
+            <label><input type="checkbox" id="access-direct"> <span>使用私网直连（需已启动直连服务）</span></label>
+          </div>
           <div id="access-invitation" class="modal-field" hidden>
             <p id="access-invite-expiry" role="status"></p>
             <label for="access-invite-text">交给 Agent 的文字</label>

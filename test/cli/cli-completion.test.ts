@@ -33,7 +33,7 @@ describe('CLI shell 补全', () => {
   });
 
   it.skipIf(!hasBash)('补全命令与子命令，包括多级嵌套', () => {
-    expect(complete('')).toEqual(['cloud', 'completion', 'connection', 'desktop', 'device', 'help', 'hid', 'host', 'job', 'matter', 'media', 'power', 'profile', 'schema', 'serial', 'session', 'skill', 'ssh', 'tcp', 'telnet', 'update', 'wechat']);
+    expect(complete('')).toEqual(['access', 'bench', 'cloud', 'completion', 'connection', 'desktop', 'device', 'help', 'hid', 'host', 'job', 'matter', 'media', 'power', 'profile', 'schema', 'serial', 'session', 'skill', 'ssh', 'tcp', 'telnet', 'update', 'wechat']);
     expect(complete('schema', 'power', '')).toEqual(['set', 'status']);
     expect(complete('serial', 'ex')).toEqual(['exec']);
     expect(complete('hid', 'mouse', '')).toEqual(['click', 'click-at', 'move', 'move-to']);

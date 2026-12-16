@@ -8,7 +8,8 @@ import { deviceIdSchema, isValidDeviceId } from '../common/identity.js';
 import { getDefaultConfigDir } from '../common/runtime.js';
 import { officialCloudUrl } from '../common/cloud/official.js';
 import { memberClientSchema, memberDeviceToken, type MemberClient } from '../common/cloud/member-access.js';
-import { accessCredentialSchema, decodeInvitation, type AccessGrant } from '../common/device-access.js';
+import { openDirect } from './direct.js';
+import { directEndpointSchema, accessCredentialSchema, decodeInvitation, type AccessGrant } from '../common/device-access.js';
 
 const nameSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const tokenSchema = z.string().min(1).max(4096).regex(/^[^\s\x00-\x1f\x7f]+$/);
@@ -35,6 +36,7 @@ const serverEntrySchema = z.object({
   name: nameSchema,
   token: tokenSchema.optional(),
   access: accessCredentialSchema.optional(),
+  direct: directEndpointSchema.optional(),
   pendingInvitation: z.string().max(8192).optional(),
   cloud: nameSchema,
   deviceId: deviceIdSchema,
@@ -142,7 +144,18 @@ export async function writeServers(config: ServerConfig): Promise<void> {
   try { await writeFile(temporary, JSON.stringify(config, null, 2) + '\n', { mode: 0o600, flag: 'wx' }); await rename(temporary, path); }
   finally { await rm(temporary, { force: true }); }
 }
-/** 所有设备操作按 deviceId 经 Cloud 连接；本机回环端点仅供 Terminal 内部界面使用。 */
+export async function resolveDirect(entry: ServerConfig['servers'][number]) {
+  const opened = await openDirect(entry);
+  if (entry.pendingInvitation) {
+    try {
+      const { id, clientId, mode, expiresAt } = entry.access!;
+      await saveDeviceGrant(entry.name, opened.grant ?? { id, clientId, mode, expiresAt });
+    } catch (error) { await opened.client.dispose(); throw error; }
+  }
+  return opened;
+}
+
+/** 显式直连条目不进入 Cloud、常驻隧道或中继回落。 */
 export async function resolveClient(values: Record<string, unknown>): Promise<DeviceClient> {
   if (values.url !== undefined || values.server !== undefined) throw new CliError('INVALID_ARGUMENT', '设备连接仅接受 --device <deviceId> 与可选 --cloud；不接受地址或服务端别名。', 2);
   const config = await readServers();
@@ -155,6 +168,10 @@ export async function resolveClient(values: Record<string, unknown>): Promise<De
   if (candidates.length > 1 && !named && (!selected || values.device !== undefined && new Set(candidates.map(item => item.cloud)).size > 1)) throw new CliError('INVALID_ARGUMENT', '该 deviceId 配置了多个 Cloud，请同时指定 --cloud。', 2);
   const saved = named ?? (selected && candidates.includes(selected) ? selected : candidates[0]);
   if (!saved) throw new CliError('DEVICE_NOT_PAIRED', 'Accept an invitation from Terminal with device connect --invite-stdin, or select an account device with device connect.', 2);
+  if (saved.direct) {
+    if (values.transport || values.cloud || values['stun-server']) throw new CliError('INVALID_ARGUMENT', '直连设备不能指定 Cloud 传输参数。', 2);
+    return (await resolveDirect(saved)).client;
+  }
   const cloud = config.clouds?.find(item => item.name === saved.cloud);
   if (!cloud) throw new CliError('UNKNOWN_SERVER', `设备引用的 Cloud ${saved.cloud} 不存在，请先 cloud login 或 cloud add。`, 2);
   if (values.transport === undefined && values['stun-server'] === undefined) {
@@ -204,8 +221,8 @@ async function attachDaemonTunnel(name: string, deviceId: string, token?: string
     return undefined;
   }
 }
-export function publicDevice({ token, access, pendingInvitation, ...device }: ServerConfig['servers'][number]) {
-  return { ...device, hasToken: Boolean(token),
+export function publicDevice({ token, access, pendingInvitation, direct, ...device }: ServerConfig['servers'][number]) {
+  return { ...device, ...(direct ? { transport: 'direct', url: direct.url, cloud: undefined } : {}), hasToken: Boolean(token),
     ...(access ? { authorization: { id: access.id, mode: access.mode, expiresAt: access.expiresAt, pending: Boolean(pendingInvitation) } } : {}) };
 }
 
@@ -226,6 +243,8 @@ export async function deviceCommand(command: string, values: Record<string, unkn
       const capabilities = await client.capabilities();
       const status = { ...capabilities, transport: client.transport, rpcLatencyMs: Math.round(performance.now() - started), connection: client.connectionDiagnostics?.() };
       if (!values.detail) return status;
+      if (!capabilities.methods.includes('config.files.get') || !capabilities.methods.includes('config.permissions.get'))
+        return { ...status, health: await client.health() };
       const [health, permissions, transferRoots] = await Promise.all([
         client.health(), client.call<{ permissions: unknown }>('config.permissions.get'), client.call<{ files: unknown }>('config.files.get'),
       ]);

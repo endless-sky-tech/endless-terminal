@@ -3,7 +3,7 @@ import { startServer } from './server.js';
 import { shutdownP2PRuntime } from '../common/cloud/p2p.js';
 
 function parseArgs(args: string[]): { port: number; host: string; token?: string; noAuth: boolean; agentUrl?: string; agentToken?: string } {
-  // 默认随机端口 + 只绑回环：实际端口写入运行时端点文件，CLI 自动发现。
+  // 管理端口默认绑定回环，直连服务独立监听。
   let port = 0;
   let host = '127.0.0.1';
   let token = process.env.ENDLESS_TERMINAL_TOKEN || undefined;
@@ -43,7 +43,16 @@ function parseArgs(args: string[]): { port: number; host: string; token?: string
 
 async function main() {
   const { port, host, token, noAuth, agentUrl, agentToken } = parseArgs(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const required = (name: string) => {
+    const index = args.indexOf(name);
+    if (index < 0 || !args[index + 1] || args[index + 1].startsWith('--')) throw new Error('缺少参数 ' + name);
+    return args[index + 1];
+  };
   const server = await startServer({
+    offline: args.includes('--offline'),
+    monitor: args.includes('--monitor') ? required('--monitor') : undefined,
+    direct: args.includes('--direct') ? { url: required('--direct'), cert: required('--cert'), key: required('--key') } : undefined,
     port,
     host,
     token,

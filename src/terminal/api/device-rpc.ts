@@ -90,12 +90,16 @@ export function authorizeDeviceOrigin(req: IncomingMessage): boolean {
  * 本机回环连接免 token，远程连接必须携带 Bearer token（不使用 URL 查询参数）。
  */
 export function setupDeviceRpc(
-  httpServer: Server,
+  httpServer: Server | import('node:https').Server,
   gateway: RpcGateway,
   token: TokenSource,
   memberGrants?: MemberGrants,
   deviceAccess?: DeviceAccessService,
+  direct = false,
 ): { invalidateRemote(): void; invalidateActor(actor: string): void; close(): Promise<void> } {
+  const grantFor = (req: IncomingMessage) => deviceAccess?.authenticate(
+    req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '',
+    clientIdFor(protocolSet(req.headers['sec-websocket-protocol'])), direct);
   const wss = new WebSocketServer({
     server: httpServer,
     path: '/ws',
@@ -104,6 +108,10 @@ export function setupDeviceRpc(
     handleProtocols: protocols => protocols.has(DEVICE_PROTOCOL) ? DEVICE_PROTOCOL : false,
     verifyClient: (info, done) => {
       if (!authorizeDeviceOrigin(info.req)) done(false, 403, 'Forbidden');
+      else if (direct) {
+        if (grantFor(info.req)) done(true);
+        else done(false, 401, 'Unauthorized');
+      }
       else if (authorizeDeviceConnection(info.req, token) || memberGrants?.accepts(
         info.req.headers.authorization?.startsWith('Bearer ') ? info.req.headers.authorization.slice(7) : '',
         clientIdFor(protocolSet(info.req.headers['sec-websocket-protocol'])),
@@ -124,7 +132,10 @@ export function setupDeviceRpc(
 
   wss.on('connection', (socket, req) => {
     clients.add(socket);
-    if (!isLocalAddress(req.socket.remoteAddress ?? '')) remoteClients.add(socket);
+    const grant = grantFor(req);
+    if (direct && !grant) { socket.terminate(); return; }
+    const isLocal = !direct && !grant && isLocalAddress(req.socket.remoteAddress ?? '');
+    if (!isLocal) remoteClients.add(socket);
     const clientId = clientIdFor(protocolSet(req.headers['sec-websocket-protocol']));
     const actor = actorFor(req, clientId ?? randomUUID().replaceAll('-', ''));
     actors.set(socket, actor);
@@ -185,7 +196,12 @@ export function setupDeviceRpc(
     };
 
     socket.on('message', (raw, isBinary) => {
+      if (grant) {
+        try { deviceAccess!.requireGrant(grant.id, grant.clientId); }
+        catch { socket.terminate(); return; }
+      }
       if (isBinary) {
+        if (grant?.policy && !grant.policy.actions.includes('host.exec')) { socket.terminate(); return; }
         try {
           const frame = decodeDeviceDataFrame(rawBuffer(raw));
           void gateway.writeStreamFrame(frame, actor).then(bytesWritten => {
@@ -228,10 +244,10 @@ export function setupDeviceRpc(
       const id = request.success ? request.data.id as RpcId : undefined;
       const requestId = request.success ? String(id) : randomUUID();
       activeRequests.set(requestId, (activeRequests.get(requestId) ?? 0) + 1);
-      if (method === 'session.watch') watchingSessions = true;
+      if (!grant?.policy && method === 'session.watch') watchingSessions = true;
       void gateway.invoke(method, params, {
         actor,
-        isLocal: isLocalAddress(req.socket.remoteAddress ?? ''),
+        isLocal, grant,
         requestScope,
         requestId,
         deadlineMs: request.success ? request.data.deadlineMs : undefined,

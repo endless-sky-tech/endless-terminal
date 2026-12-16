@@ -19,9 +19,13 @@ description: 通过 endlesst-cli 控制 Endless Terminal 的 Windows 宿主机�
 
 普通命令读取 stdout 的 JSON 并检查进程退出码，失败时先看 `error.code` 和 `error.data`。串口监听和 TCP 转发逐行读取，交互式 shell 按字节读取。更新提醒与文件进度从 stderr 读取。提交后台任务后保留返回的 `operationId`，通过 `job status` 查询结果。
 
+## 共享实验室
+
+使用前用 `schema bench` 检查当前版本是否支持。先取得授权并核对 `device status`、`profile list` 和 `bench status`。优先用已有只读授权采集，现场管理命令 `access` 由现场人员使用。限权写操作经同意后先 `bench claim`，结束后 `bench release`。连接中断先核对结果，不能自动重发写入、刷写或断电操作。用 `bench capture` 保留私有样本，复测时用 `--input` 传入上一份采集文件。按[命令说明](references/commands.md)核对日志缺口和画面，未经授权不共享原始文件。
+
 ## 设备寻址
 
-每台 Terminal 由持久 deviceId 标识，CLI 底层统一经 Cloud 建立 P2P 或 relay，包括与 Terminal 同机运行时。用户可以使用已保存的设备名称或默认设备，不要求手抄内部 ID。
+每台 Terminal 由持久 deviceId 标识，默认使用 Cloud 协商连接。现场另行签发的私网直连邀请绑定证书，不自动回落到 Cloud。用户可以使用已保存的设备名称或默认设备，不要求手抄内部 ID。
 
 先运行 `endlesst-cli device list --json` 检查已保存的目标；已有目标时直接 `device status` 验证并继续原任务。账号设备在 Terminal 菜单栏“平台 → 账号”登录后自动加入，操作电脑执行：
 
@@ -35,7 +39,7 @@ endlesst-cli device status --json
 
 临时协助或持续调试使用 Terminal 的“让 Agent 连接”入口：用户选择“本次协助”或“长期调试”，复制邀请。收到明确授权的邀请后执行 `endlesst-cli device connect --invite-stdin`，通过标准输入传入邀请，再执行 `endlesst-cli device status --json`。不要把邀请放进命令参数、URL、日志或仓库；不读取、打印客户端凭据文件。邀请只使用一次且 10 分钟内有效。本次协助可重连，由用户手动结束，不设使用时长限制；长期调试由用户明确授权，不能擅自把协助改成永久权限。已有授权直接使用默认设备或保存的名称，Terminal 登录账号不要求 Agent 改换身份。
 
-无需登录即可 P2P 直连，不限设备数、连接数或使用时长。直连不计流量；设备绑定账号后才支持 Cloud 和 TURN 中继，共享账号月度流量额度，已获设备授权的 Agent 无需另外登录。自建 Cloud 的部署者 token 使用 `cloud add --name <名称> --url wss://<地址> --token-prompt`。CLI 不接受 Terminal 地址或自动读取本机端口文件，不用 `--url`、`--server` 或 `server add` 绕过云端限制。`device status --json` 的 `transport` 报告实际 `p2p` 或 `relay`。账号 `device connect` 不加 `--token-prompt` / `--token-stdin`；只有游客或使用设备秘钥的私有 Cloud 才输入设备秘钥。已保存 Cloud 的重新登录只加 `--name`，不重复 `--official` / `--url`。网络诊断依据 [端口清单](https://github.com/endless-sky-tech/endless-terminal/blob/master/docs/运维/network-ports.md)，当前实现不依赖 FRP。
+无需登录即可 P2P 直连，不限设备数、连接数或使用时长。直连不计流量；设备绑定账号后才支持 Cloud 和 TURN 中继，共享账号月度流量额度，已获设备授权的 Agent 无需另外登录。自建 Cloud 的部署者 token 使用 `cloud add --name <名称> --url wss://<地址> --token-prompt`。普通设备命令不接受任意 Terminal 地址，仅现场管理命令 access 使用本机运行时端点。不用 `--url`、`--server` 或 `server add` 绕过云端限制。`device status --json` 的 `transport` 报告 direct、p2p、turn 或 relay。账号 `device connect` 不加 `--token-prompt` / `--token-stdin`；只有游客或使用设备秘钥的私有 Cloud 才输入设备秘钥。已保存 Cloud 的重新登录只加 `--name`，不重复 `--official` / `--url`。网络诊断依据 [端口清单](https://github.com/endless-sky-tech/endless-terminal/blob/master/docs/运维/network-ports.md)，当前实现不依赖 FRP。
 
 - `CLIENT_ACCESS_REVOKED`：账号客户端授权已撤销，需用户重新登录授权。
 - `DEVICE_NOT_PAIRED` / `DEVICE_REQUIRED`：先接受用户从“让 Agent 连接”签发的邀请，或使用 `device connect` 选择账号设备；不要擅自改选其他目标。

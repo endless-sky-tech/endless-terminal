@@ -16,8 +16,8 @@ export class VideoService {
     return { devices: await this.require().listDevices() };
   }
 
-  async capture(params: VideoCaptureRequest): Promise<{ capture: Record<string, unknown> }> {
-    const capture = await this.require().captureFrame(params);
+  async capture(params: VideoCaptureRequest, exact = false): Promise<{ capture: Record<string, unknown> }> {
+    const capture = await this.require().captureFrame(params, exact);
     const dataBase64 = (await readFile(capture.filePath)).toString('base64');
     const { filePath: _filePath, ...metadata } = capture;
     return { capture: { ...metadata, dataBase64 } };

@@ -22,6 +22,7 @@ const wechatFlags: ParseArgsOptionsConfig = {
   'local-webhook-port': { type: 'string' },
 };
 const globals: ParseArgsOptionsConfig = {
+  days: { type: 'string' }, 'max-mib': { type: 'string' }, apply: { type: 'boolean' },
   name: { type: 'string' },
   help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'V' },
   json: { type: 'boolean' }, full: { type: 'boolean' }, url: { type: 'string' },
@@ -172,7 +173,66 @@ async function main(): Promise<void> {
   if (mode === 'ndjson') json = true;
   byteOutput = values.raw === true || mode === 'terminal';
   const spec = commands.find(entry => entry.command === command);
-  if (!spec && command !== 'update' && mode === 'json') checkForUpdate();
+  if (command.startsWith('bench ') || command.startsWith('access ')) {
+    for (const flag of item.flags) if (flag.required && !values[flag.flag.slice(2)])
+      throw new CliError('INVALID_ARGUMENT', '需要 ' + flag.flag, 2);
+  }
+  if (command.startsWith('bench ')) {
+    const { readRun, compareRuns, collectRun, saveRun, pruneRuns } = await import('./bench.js');
+    if (command === 'bench compare') {
+      print(compareRuns(await readRun(String(values.input)), await readRun(String(values.to)), values.pattern as string | undefined)); return;
+    }
+    if (command === 'bench prune') {
+      print(await pruneRuns(String(values.output), Number(values.days), Number(values['max-mib']), values.apply === true)); return;
+    }
+    const client = await resolveClient(values);
+    try {
+      if (command === 'bench view') {
+        const { startBenchView } = await import('./bench-view.js');
+        const viewer = await startBenchView(client, String(values.id), values.input ? await readRun(String(values.input)) : undefined);
+        try {
+          print({ url: viewer.url });
+          await new Promise<void>(resolve => {
+            const stop = () => { process.off('SIGINT', stop); process.off('SIGTERM', stop); resolve(); };
+            process.once('SIGINT', stop); process.once('SIGTERM', stop);
+          });
+        } finally { viewer.close(); }
+      } else if (command === 'bench capture') {
+        const previous = values.input ? await readRun(String(values.input)) : undefined;
+        print(await saveRun(String(values.output), await collectRun(client, String(values.id), previous)));
+      } else {
+        print(await client.call('bench.control', { targetId: values.id, action: positionals[1],
+          durationMs: values['duration-ms'] ? Number(values['duration-ms']) : undefined }));
+      }
+    } finally { await client.dispose(); }
+    return;
+  }
+  if (command.startsWith('access ')) {
+    const { localAdmin } = await import('./direct.js');
+    const { inviteParams } = await import('../common/device-access.js');
+    const client = await localAdmin();
+    try {
+      if (command === 'access takeover' || command === 'access release') print(await client.call('bench.control', {
+        targetId: values.id, action: positionals[1], durationMs: values['duration-ms'] ? Number(values['duration-ms']) : undefined }));
+      else if (command === 'access list') print(await client.call('access.clients.list'));
+      else if (command === 'access profiles') print(await client.call('config.targets.list'));
+      else if (command === 'access revoke') print(await client.call('access.revoke', { id: values.name }));
+      else {
+        if (!values.input) throw new CliError('INVALID_ARGUMENT', '需要 --input。', 2);
+        const params = JSON.parse(await inputFile(String(values.input)));
+        if (command === 'access configure') print(await client.call('config.targets.save', params));
+        else {
+          const parsed = inviteParams.safeParse(params);
+          if (!parsed.success || !parsed.data.policy) throw new CliError('INVALID_ARGUMENT', '需要明确的授权范围和期限。', 2);
+          const result = await client.call<{ invitation: string }>('access.invite.create', parsed.data);
+          if (process.argv.includes('--json')) print(result);
+          else console.log(result.invitation);
+        }
+      }
+    } finally { await client.dispose(); }
+    return;
+  }
+  if (!spec && !command.startsWith('device ') && command !== 'update' && mode === 'json') checkForUpdate();
   if (command === 'wechat relay') {
     const { wechatRelayCommand } = await import('./wechat-relay.js');
     await wechatRelayCommand(values, print); return;
@@ -269,7 +329,6 @@ async function main(): Promise<void> {
   }
   byteOutput ||= input.raw === true;
   if (input.raw && values.json) throw new CliError('INVALID_ARGUMENT', '--raw cannot be combined with --json.', 2);
-  if (!byteOutput && mode === 'json') checkForUpdate();
   if (command === 'desktop input') {
     buildDesktopAction(input);
     if (values.output && input.afterCapture !== true) throw new CliError('INVALID_ARGUMENT', '--output requires --after-capture for desktop input.', 2);
@@ -287,6 +346,7 @@ async function main(): Promise<void> {
     }
   }
   const client = await resolveClient(values);
+  if (client.transport !== 'direct' && !byteOutput && mode === 'json') checkForUpdate();
   try {
     if (command === 'host exec' || command === 'ssh exec') {
       const { execute } = await import('./execute.js');

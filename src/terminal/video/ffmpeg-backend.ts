@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import type {
   VideoBackend,
@@ -19,28 +21,18 @@ interface ProcessResult {
   timedOut: boolean;
 }
 
-export class FfmpegDshowVideoBackend implements VideoBackend {
-  constructor(private readonly ffmpegPath: string = resolveFfmpegPath()) {}
-
-  async listDevices(): Promise<VideoDevice[]> {
-    const result = await runProcess(this.ffmpegPath, [
-      '-hide_banner',
-      '-list_devices',
-      'true',
-      '-f',
-      'dshow',
-      '-i',
-      'dummy',
-    ], 5000);
-
-    const output = `${result.stderr}\n${result.stdout}`;
-    const devices = parseDshowVideoDevices(output);
-    if (devices.length > 0 || output.includes('DirectShow video devices')) {
-      return devices;
-    }
-
-    throw new Error(formatFfmpegError('Unable to list DirectShow video devices', result));
+function inputName(device: VideoDevice): string {
+  if (device.backend === 'ffmpeg-v4l2') {
+    if (!device.alternativeName) throw new Error('Missing V4L2 device path');
+    return device.alternativeName;
   }
+  return 'video=' + (device.alternativeName || device.name);
+}
+
+abstract class FfmpegVideoBackend implements VideoBackend {
+  constructor(protected readonly ffmpegPath: string = resolveFfmpegPath()) {}
+
+  abstract listDevices(): Promise<VideoDevice[]>;
 
   async captureFrame(
     device: VideoDevice,
@@ -53,14 +45,14 @@ export class FfmpegDshowVideoBackend implements VideoBackend {
       '-loglevel',
       'error',
       '-f',
-      'dshow',
+      device.backend === 'ffmpeg-v4l2' ? 'v4l2' : 'dshow',
     ];
 
     if (options.width && options.height) {
       args.push('-video_size', `${options.width}x${options.height}`);
     }
 
-    args.push('-i', `video=${device.name}`);
+    args.push('-i', inputName(device));
 
     const filters = formatVideoFilters(options);
     if (filters) {
@@ -131,7 +123,7 @@ export class FfmpegDshowVideoBackend implements VideoBackend {
       '-fflags', 'nobuffer',
       '-probesize', '32',
       '-fpsprobesize', '0',
-      '-f', 'dshow',
+      '-f', device.backend === 'ffmpeg-v4l2' ? 'v4l2' : 'dshow',
     ];
 
     if (options.width && options.height) {
@@ -139,7 +131,7 @@ export class FfmpegDshowVideoBackend implements VideoBackend {
     }
 
     args.push(
-      '-i', `video=${device.name}`,
+      '-i', inputName(device),
       '-f', 'mjpeg',
       // 使用帧内并行，避免多帧编码队列增加预览延迟。
       '-thread_type:v', 'slice',
@@ -162,6 +154,54 @@ export class FfmpegDshowVideoBackend implements VideoBackend {
     };
 
     return { stream: child.stdout, process: child, stop };
+  }
+}
+
+export class FfmpegDshowVideoBackend extends FfmpegVideoBackend {
+  async listDevices(): Promise<VideoDevice[]> {
+    const result = await runProcess(this.ffmpegPath, [
+      '-hide_banner',
+      '-list_devices',
+      'true',
+      '-f',
+      'dshow',
+      '-i',
+      'dummy',
+    ], 5000);
+
+    const output = `${result.stderr}\n${result.stdout}`;
+    const devices = parseDshowVideoDevices(output);
+    if (devices.length > 0 || output.includes('DirectShow video devices')) {
+      return devices;
+    }
+
+    throw new Error(formatFfmpegError('Unable to list DirectShow video devices', result));
+  }
+}
+
+/** 从设备目录枚举，优先采用 udev 的稳定设备链接。只把枚举结果传给 FFmpeg。 */
+export class FfmpegV4l2VideoBackend extends FfmpegVideoBackend {
+  constructor(ffmpegPath?: string, private readonly dev = '/dev', private readonly sys = '/sys/class/video4linux') {
+    super(ffmpegPath);
+  }
+  async listDevices(): Promise<VideoDevice[]> {
+    const paths = new Map<string, string>();
+    for (const folder of ['by-id', 'by-path']) {
+      const base = join(this.dev, 'v4l', folder);
+      for (const entry of (await readdir(base).catch(() => [] as string[])).sort()) {
+        const link = join(base, entry);
+        const node = await realpath(link).catch(() => undefined);
+        if (node && !paths.has(node)) paths.set(node, link);
+      }
+    }
+    const nodes = (await readdir(this.dev)).filter(name => /^video[0-9]+$/.test(name)).sort();
+    return Promise.all(nodes.map(async node => {
+      const path = join(this.dev, node);
+      const source = paths.get(path) ?? path;
+      const name = (await readFile(join(this.sys, node, 'name'), 'utf8').catch(() => '')).trim();
+      const id = 'v4l2:' + createHash('sha256').update(source).digest('hex').slice(0, 24);
+      return { backend: 'ffmpeg-v4l2' as const, name: name ? name + ' (' + node + ')' : node, id, alternativeName: source };
+    }));
   }
 }
 

@@ -22,6 +22,8 @@ export interface CommandDoc {
 const BIN = 'endlesst-cli';
 
 export const groups: Array<{ name: string; section: string; summary: string }> = [
+  { name: 'bench', section: '设备与连接', summary: '真机采集、断线续读、对比和协作' },
+  { name: 'access', section: '设备与连接', summary: '在现场管理板卡档案与客户端授权' },
   { name: 'device', section: '设备与连接', summary: '配对、选择 Terminal，查看身份和能力' },
   { name: 'cloud', section: '设备与连接', summary: '管理 Cloud、账号和设备归属' },
   { name: 'connection', section: '设备与连接', summary: '保持和检查可复用的设备连接' },
@@ -56,10 +58,29 @@ const doc = (command: string, summary: string, flags: FlagDoc[] = [], examples: 
 
 /** 非 RPC 命令的手写文档；惰性构造，因专题表在其后定义。 */
 const managed = (): CommandDoc[] => [
+  doc('bench view', '在本机浏览器查看远程板卡快照，Ctrl+C 结束', [
+    f('--id', '<UUID>', '调试档案 ID', true), f('--input', '<文件>', '基线采集文件')]),
+  doc('bench capture', '采集串口与画面到私有目录，可从前次游标续读', [
+    f('--id', '<UUID>', '调试档案 ID', true), f('--output', '<目录>', '本地存放目录', true), f('--input', '<文件>', '上次采集文件')]),
+  doc('bench compare', '对照同一板卡的两次采集，输出脱敏摘要', [
+    f('--input', '<文件>', '基线采集文件', true), f('--to', '<文件>', '复测采集文件', true), f('--pattern', '<文本>', '故障特征原文')]),
+  doc('bench prune', '按天数和总容量清理本地采集记录，默认只预览', [
+    f('--output', '<目录>', '采集目录', true), f('--days', '<天>', '保留天数', true),
+    f('--max-mib', '<MiB>', '容量上限', true), f('--apply', '', '实际删除预览中的过期采集文件')]),
+  doc('bench status', '查看板卡的当前控制者与到期时间', [f('--id', '<UUID>', '调试档案 ID', true)]),
+  doc('bench claim', '申请或续期串口和电源控制权', [f('--id', '<UUID>', '调试档案 ID', true), f('--duration-ms', '<毫秒>', '1000 至 900000，默认 60000')]),
+  doc('bench release', '释放板卡控制权', [f('--id', '<UUID>', '调试档案 ID', true)]),
+  doc('access takeover', '现场接管串口和电源控制权', [f('--id', '<UUID>', '调试档案 ID', true), f('--duration-ms', '<毫秒>', '默认 60000')]),
+  doc('access release', '释放现场控制权', [f('--id', '<UUID>', '调试档案 ID', true)]),
+  doc('access invite', '在本机签发限时邀请（建议通过管道交付）', [f('--input', '<JSON文件|->', '指定 direct、mode 和 policy', true)]),
+  doc('access list', '在本机查看已授权客户端及待使用邀请'),
+  doc('access revoke', '在本机撤销邀请或授权', [f('--name', '<ID>', '邀请或授权 ID', true)]),
+  doc('access profiles', '列出现场调试档案'),
+  doc('access configure', '在现场保存板卡档案', [f('--input', '<JSON文件|->', '包含 target 的 JSON 文件', true)]),
   doc('device status', '检查设备身份、连接和可用能力',
     [f('--detail', '', '同时查询服务健康、权限和文件传输目录')],
     [`${BIN} device status`, `${BIN} device status --detail --json`],
-    ['在 Terminal 选择“让 Agent 连接”，再用 device connect --invite-stdin 接受邀请。未绑定账号的设备使用 P2P，绑定后可使用中继。', 'transport 报告实际的 p2p、turn 或 relay；connection 显示直连/TURN 尝试次数、候选类型、回落原因、建连耗时及 Cloud 中继额度，rpcLatencyMs 包含本次 RPC 握手与往返耗时。']),
+    ['在 Terminal 选择“让 Agent 连接”，再用 device connect --invite-stdin 接受邀请。未绑定账号的设备使用 P2P，绑定后可使用中继。', 'transport 报告实际的 direct、p2p、turn 或 relay；connection 显示直连/TURN 尝试次数、候选类型、回落原因、建连耗时及 Cloud 中继额度，rpcLatencyMs 包含本次 RPC 握手与往返耗时。']),
   doc('serial watch', '持续输出串口事件，每行一条 NDJSON（含 base64 原始字节）',
     [f('--port', '<串口>', '串口名', true), f('--duration-ms', '<毫秒>', '持续时间，缺省一直输出直到 Ctrl+C')],
     [`${BIN} serial watch --port COM3 --duration-ms 10000`]),
@@ -284,7 +305,7 @@ export function commandOptions(item: CommandDoc): FlagDoc[] {
   const command = item.command;
   const spec = commands.find(entry => entry.command === command);
   const deviceAction = Boolean(spec) || command === 'serial watch';
-  const hasTarget = deviceAction || command === 'device status' || command === 'device audit';
+  const hasTarget = ['bench capture', 'bench claim', 'bench status', 'bench release', 'bench view'].includes(command) || deviceAction || command === 'device status' || command === 'device audit';
   const mode = outputMode(command);
   const common = commonFlags.filter(({ flag }) => {
     if (flag === '--json') return mode === 'json' || mode === 'ndjson';

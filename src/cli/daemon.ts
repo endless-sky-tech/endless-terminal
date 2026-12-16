@@ -77,7 +77,7 @@ export async function daemonCommand(command: string, values: Record<string, unkn
 
 async function daemonStart(values: Record<string, unknown>): Promise<unknown> {
   const config = await readServers();
-  const cloudEntries = config.servers.filter(server => server.cloud && server.deviceId);
+  const cloudEntries = config.servers.filter(server => !server.direct && server.cloud && server.deviceId);
   let names: string[];
   if (values.device !== undefined) {
     const selector = isValidDeviceId(values.device) ? 'deviceId' : 'name';
@@ -170,7 +170,7 @@ interface EntrySnapshot {
 async function loadEntry(name: string): Promise<EntrySnapshot | undefined> {
   const config = await readServers();
   const saved = config.servers.find(server => server.name === name);
-  if (!saved?.cloud || !saved.deviceId) return undefined;
+  if (!saved?.cloud || saved.direct || !saved.deviceId) return undefined;
   const cloud = config.clouds?.find(item => item.name === saved.cloud);
   if (!cloud) return undefined;
   const connection = saved.access ? deviceCloudConnection(cloud) : await cloudConnection(cloud);
@@ -329,7 +329,7 @@ export async function runDaemon(names: string[]): Promise<void> {
         const config = await readServers();
         for (const name of supervisors.keys()) {
           const saved = config.servers.find(server => server.name === name);
-          if (!saved?.cloud || !saved.deviceId) stopping.add(name);
+          if (!saved?.cloud || saved.direct || !saved.deviceId) stopping.add(name);
         }
       } catch { /* 配置暂时不可读时保持现状 */ }
     })();

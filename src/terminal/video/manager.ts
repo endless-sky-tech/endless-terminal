@@ -16,7 +16,7 @@ import type {
   VideoStreamStatus,
 } from './types.js';
 import { DeviceError } from '../../common/device/protocol.js';
-import { FfmpegDshowVideoBackend } from './ffmpeg-backend.js';
+import { FfmpegDshowVideoBackend, FfmpegV4l2VideoBackend } from './ffmpeg-backend.js';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_QUALITY = 90;
@@ -99,7 +99,7 @@ export class VideoManager {
 
   constructor(
     private readonly capturesDir: string,
-    private readonly backend: VideoBackend = new FfmpegDshowVideoBackend(),
+    private readonly backend: VideoBackend = process.platform === 'linux' ? new FfmpegV4l2VideoBackend() : new FfmpegDshowVideoBackend(),
     options: VideoManagerOptions = {},
   ) {
     this.options = normalizeManagerOptions(options);
@@ -416,21 +416,24 @@ export class VideoManager {
   }
 
   async captureFrame(
-    request: VideoCaptureRequest = {},
+    request: VideoCaptureRequest = {}, exact = false,
   ): Promise<VideoCaptureRecord> {
-    const run = async () => this.captureFrameUnlocked(request);
+    const run = async () => this.captureFrameUnlocked(request, exact);
     const next = this.captureQueue.then(run, run);
     this.captureQueue = next.then(() => undefined, () => undefined);
     return next;
   }
 
   private async captureFrameUnlocked(
-    request: VideoCaptureRequest,
+    request: VideoCaptureRequest, exact: boolean,
   ): Promise<VideoCaptureRecord> {
     const startedAt = Date.now();
     const knownDevice = request.deviceId ? this.knownDevices.get(request.deviceId) : undefined;
     const devices = await this.listDevices();
-    const device = selectDevice(devices, request.deviceId, knownDevice);
+    // 限权抓帧不继承普通预览的按名称回退逻辑，避免同型号设备串台。
+    if (exact && (!request.deviceId || devices.filter(d => d.id === request.deviceId).length !== 1))
+      throw new DeviceError('UNAVAILABLE', '授权采集源缺失或不唯一。', 503);
+    const device = selectDevice(devices, request.deviceId, exact ? undefined : knownDevice);
     const format = normalizeFormat(request.format);
     const quality = normalizeQuality(request.quality);
     const timeoutMs = normalizeTimeout(request.timeoutMs);
@@ -457,6 +460,7 @@ export class VideoManager {
       ? this.findActiveStream(request.deviceId)
       : this.findActiveStream(device.id);
     if (activeStream) {
+      if (exact && activeStream.currentDevice.id !== device.id) throw new DeviceError('UNAVAILABLE', '采集源已改变。', 503);
       const frame = activeStream.lastFrame;
       if (!frame || frame.data.length === 0 || !this.hasFreshStreamFrame(activeStream)) {
         throw new Error(`Live stream is ${activeStream.state}; no fresh frame is available`);

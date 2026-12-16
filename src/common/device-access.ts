@@ -10,13 +10,41 @@ export const accessRequestSchema = z.object({ kind: z.enum(['invite', 'grant']),
 export const accessCredentialSchema = z.object({ id: accessIdSchema, clientId: accessIdSchema, key: accessKeySchema,
   mode: accessModeSchema, expiresAt: z.number().int().positive().nullable() }).strict();
 export const accessGrantSchema = accessCredentialSchema.omit({ key: true });
+// 直连只接受明确指定的 IPv4 回环、局域网或 VPN 地址，不做 DNS 解析或公网回落。
+export const directUrlSchema = z.string().refine(value => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.origin !== value || !z.ipv4().safeParse(url.hostname).success || url.port === '0') return false;
+    const [a, b] = url.hostname.split('.').map(Number);
+    return a === 127 || a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127;
+  } catch { return false; }
+});
+export const directEndpointSchema = z.object({
+  url: directUrlSchema, certificate: z.string().max(4096).base64(),
+}).strict();
+export type DirectEndpoint = z.infer<typeof directEndpointSchema>;
+
+export const accessPolicySchema = z.object({
+  targetId: z.uuid().optional(),
+  actions: z.array(z.enum(['serial.read', 'serial.write', 'video.capture', 'power', 'host.exec', 'desktop'])).min(1).max(6),
+  durationMs: z.number().int().min(1000).max(30 * 86400000),
+}).strict().refine(({ targetId, actions }) => actions.every(action =>
+  Boolean(targetId) === !['host.exec', 'desktop'].includes(action)), '设备操作需指定档案，主机权限须单独授予。');
+export type AccessPolicy = z.infer<typeof accessPolicySchema>;
+export const inviteParams = z.object({
+  mode: accessModeSchema, direct: z.boolean().optional(), policy: accessPolicySchema.optional(),
+}).strict().refine(value => !value.direct || value.policy, '直连邀请必须指定授权范围。');
 export const accessInvitationSchema = z.object({ format: z.literal('endlesst.invite/1'), deviceId: deviceIdSchema,
-  cloudUrl: z.string().url().max(4096), id: accessIdSchema, secret: accessKeySchema, mode: accessModeSchema,
+  cloudUrl: z.string().url().max(4096), direct: directEndpointSchema.optional(), id: accessIdSchema, secret: accessKeySchema, mode: accessModeSchema,
   expiresAt: z.number().int().positive() }).strict();
 export const accessEnvelopeSchema = z.object({ iv: z.string().regex(/^[0-9a-f]{24}$/),
   ciphertext: z.string().min(1).max(2048), tag: z.string().regex(/^[0-9a-f]{32}$/) }).strict();
 export const accessProofSchema = z.union([accessKeySchema, accessEnvelopeSchema]);
-export const accessClientInfoSchema = accessGrantSchema.extend({ name: z.string().max(128), createdAt: z.number().int(),
+export const directPairSchema = z.object({
+  request: accessRequestSchema, proof: accessProofSchema,
+  challenge: z.object({ deviceId: deviceIdSchema, requestId: accessIdSchema, nonce: accessKeySchema }).strict(),
+}).strict();
+export const accessClientInfoSchema = accessGrantSchema.extend({ policy: accessPolicySchema.optional(), name: z.string().max(128), createdAt: z.number().int(),
   state: z.enum(['active', 'expired', 'revoked']) }).strict();
 export const accessListSchema = z.object({ clients: z.array(accessClientInfoSchema), invitations: z.array(z.object({
   id: accessIdSchema, mode: accessModeSchema, expiresAt: z.number().int(), state: z.enum(['pending', 'used', 'expired', 'revoked']),

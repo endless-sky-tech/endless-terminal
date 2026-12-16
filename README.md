@@ -30,6 +30,12 @@ After you deploy the fix to the same board, ask Codex to repeat the checks. Have
 | [Terminal Cloud](src/cloud/) | Device registration, authorization, connection negotiation, and relay. You can host it yourself. |
 | [Device protocol](protocol/device.json) | Device RPC over WebSocket. The [TypeScript contracts](src/common/device/) define methods, arguments, and return values. |
 
+## Offline and shared lab access
+
+The [source build](#build-from-source) includes an optional [Terminal Server](docs/运维/terminal-server.md) for Linux. Run it on the computer attached to the board. Use a certificate-bound invitation for a loopback, LAN or VPN connection without Cloud. The management interface stays on loopback. Preview a user service with `python scripts/terminal_service.py preview` after building.
+
+For a scoped invitation, select **Observe board** or **Debug board**, a saved profile and a time limit. Use `bench capture` to collect serial RX and a frame, `bench compare` to check for an error string, and `bench view` to inspect both images in a local browser. Scoped writers must use `bench claim` before sending serial input or switching power. Run `node dist/cli/index.js schema bench` for options. Build both ends from this repository to use these features.
+
 ## Quick start
 
 The current development version is **0.2.12**. Download the [AtomGit prerelease](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.12), browse the separate [GitHub releases repository](https://github.com/endless-sky-tech/endlesst-releases/releases), or [build from source](#build-from-source).
@@ -44,7 +50,7 @@ endlesst-cli device connect --invite-stdin
 endlesst-cli device status --json
 ```
 
-Guests can use direct peer-to-peer connections on the official Cloud. Relay requires a device linked to an account. The CLI and Terminal use Cloud for discovery even when running on the same computer. You can use Terminal’s local serial console and shell without signing in.
+Guests can use direct peer-to-peer connections on the official Cloud. Relay requires a device linked to an account. The default pairing flow uses Cloud for discovery even on the same computer. You can use Terminal’s local serial console and shell without signing in.
 
 ### Use an official account
 

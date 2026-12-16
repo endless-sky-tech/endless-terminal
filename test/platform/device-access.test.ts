@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import '../helpers/p2p-diagnostics.js';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { startServer, type RunningServer } from '../../src/terminal/server.js';
 import { startCloudServer, type CloudServerHandle } from '../../src/cloud/server.js';
@@ -37,8 +37,8 @@ afterEach(async () => {
   vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 afterAll(async () => { await shutdownP2PRuntime(); }, 30000);
-async function invitation(mode: 'session' | 'persistent' = 'persistent') {
-  const result = await local.call('access.invite.create', { mode }) as { invitation: string };
+async function invitation(mode: 'session' | 'persistent' = 'persistent', policy?: import('../../src/common/device-access.js').AccessPolicy) {
+  const result = await local.call('access.invite.create', { mode, policy }) as { invitation: string };
   const invite = decodeInvitation(result.invitation);
   const credential: AccessCredential = { id: invite.id, clientId: randomBytes(16).toString('hex'), key: randomBytes(32).toString('hex'), mode, expiresAt: null };
   return { invite, credential, encoded: result.invitation };
@@ -233,3 +233,16 @@ it('Terminal 本机服务错误保留稳定错误码与底层失败详情', asyn
     data: { serverMessage: 'connect ECONNREFUSED 127.0.0.1:12345', stage: 'channel-open' },
   });
 });
+
+it('Cloud 配对保持档案范围、期限与重新连接后的只读权限', async () => {
+  const target = { id: randomUUID(), name: 'A', serial: { port: 'fixture', baudRate: 115200 } };
+  await local.call('config.targets.save', { target });
+  const item = await invitation('session', { targetId: target.id, actions: ['serial.read'], durationMs: 60000 });
+  let opened = await connect(item.credential, item.invite);
+  expect(item.credential.expiresAt).toBeGreaterThan(Date.now());
+  expect((await opened.client.capabilities()).methods).not.toContain('host.exec');
+  await close(opened);
+  opened = await connect(item.credential);
+  await expect(opened.client.call('host.exec', { command: 'echo denied' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(opened.client.call('config.targets.list')).resolves.toMatchObject({ targets: [target] });
+}, 20000);

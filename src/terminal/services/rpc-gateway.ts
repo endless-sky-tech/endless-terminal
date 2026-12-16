@@ -36,7 +36,9 @@ import type { MatterValue } from '../../common/device/matter.js';
 import { SessionBroker, type StreamSink, type SharedSessionView } from './session-broker.js';
 import type { TerminalUpdateService } from './terminal-updater.js';
 import type { TerminalAccountService } from './account-service.js';
-import { AccessError } from '../../common/device-access.js';
+import { BenchControl } from './bench-control.js';
+import { allowedMethods, authorizeAction, boundTarget, type GrantContext } from './access-policy.js';
+import { AccessError, type AccessPolicy, type DirectEndpoint } from '../../common/device-access.js';
 import type { DesktopCaptureParams, DesktopInputParams, DesktopInspectParams, DesktopWindowsParams } from '../../common/device/desktop.js';
 import type { WindowsDesktopService } from '../windows-desktop/service.js';
 import type { DeviceAccessService } from './device-access.js';
@@ -47,6 +49,7 @@ const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 const CANCELLED_MEMORY = 500;
 
 export interface RpcInvokeContext {
+  grant?: GrantContext;
   actor?: string;
   isLocal?: boolean;
   requestScope?: string;
@@ -63,6 +66,8 @@ export interface ServerIdentity {
 }
 
 interface InvocationContext {
+  grant?: GrantContext;
+  target?: Awaited<ReturnType<typeof authorizeAction>>;
   actor: string;
   isLocal: boolean;
   requestScope: string;
@@ -85,6 +90,7 @@ interface IdempotencyEntry {
  * CLI、Web UI 和 cloud relay 共用同一套方法与语义。
  */
 export class RpcGateway {
+  readonly control = new BenchControl();
   readonly reliable = new ReliableStreams();
   readonly network = new NetworkService(this.reliable);
   readonly files: FileService;
@@ -104,7 +110,7 @@ export class RpcGateway {
   updates?: TerminalUpdateService;
   desktop?: import('../electron/preferences.js').DesktopSettings;
   account?: TerminalAccountService;
-  access?: { service: DeviceAccessService; prepare(): Promise<string> };
+  access?: { direct?: DirectEndpoint; service: DeviceAccessService; prepare(): Promise<string> };
   management?: { agentGet(): Promise<unknown>; agentSet(input: Record<string, unknown>): Promise<unknown>; rotate(): Promise<{ token: string; authRequired: true }> };
   private readonly controllers = new Map<string, AbortController>();
   private readonly cancelledRequests: string[] = [];
@@ -123,7 +129,8 @@ export class RpcGateway {
   }
   private async sessionSnapshot(context: InvocationContext) {
     const sessions: SharedSessionView[] = [...this.broker.sharedSessions(context.actor), ...(this.videoManager?.sharedSessions(context.actor) || [])];
-    return { revision: this.sessionRevision, sessions };
+    return { revision: this.sessionRevision, sessions: context.grant?.policy
+      ? sessions.filter(item => item.kind === 'serial' && item.port === context.target?.serial?.port) : sessions };
   }
   private async joinSession(sessionId: string, context: InvocationContext) {
     const { sessions } = await this.sessionSnapshot(context);
@@ -279,6 +286,8 @@ export class RpcGateway {
     }
     const params = parseParams(spec, input);
 
+    const grant = context.grant;
+    const target = grant?.policy ? await authorizeAction(grant, method, params, this.configStore, this.broker, this.manager) : undefined;
     const idempotencyKey = normalizeId(context.idempotencyKey);
     const idempotencyMapKey = idempotencyKey ? `${actor}:${method}:${idempotencyKey}` : undefined;
     const digest = idempotencyMapKey ? digestOf(params) : undefined;
@@ -297,7 +306,7 @@ export class RpcGateway {
     if (this.controllers.has(key)) throw new DeviceError('INVALID_REQUEST', 'Request ID is already active on this connection.', 409);
     const controller = new AbortController();
     this.controllers.set(key, controller);
-    const invocation: InvocationContext = { actor, isLocal: context.isLocal ?? actor.startsWith('local:'), requestScope, requestId, operationId: newRpcId(), traceId, timeoutMs, signal: controller.signal };
+    const invocation: InvocationContext = { grant, target, actor, isLocal: context.isLocal ?? actor.startsWith('local:'), requestScope, requestId, operationId: newRpcId(), traceId, timeoutMs, signal: controller.signal };
     const promise = this.execute(spec, params, invocation);
     if (idempotencyMapKey) {
       this.idempotency.set(idempotencyMapKey, { digest: digest!, expiresAt: Date.now() + IDEMPOTENCY_TTL_MS, promise });
@@ -329,6 +338,11 @@ export class RpcGateway {
     let timedOut = false;
     try {
       await this.requirePermission(spec.name, params);
+      if (context.grant) {
+        try { this.access!.service.requireGrant(context.grant.id, context.grant.clientId); }
+        catch { throw new DeviceError('FORBIDDEN', '授权已结束。', 403); }
+      }
+      this.control.require(spec.name, params, this.broker, context.isLocal ? 'local' : context.actor, context.grant);
       if (resource) release = this.runtime.leases.acquire(resource, context.operationId, context.timeoutMs);
       operation = this.dispatch(spec, params, context).then(async result => {
         const view = result as { streamId?: string; operationId?: string } | undefined;
@@ -402,18 +416,20 @@ export class RpcGateway {
       case 'media.session.candidate': return this.media.candidate(String(input.sessionId), String(input.candidate), String(input.mid), context.actor);
       case 'media.session.status': return this.media.status(String(input.sessionId), context.actor);
       case 'media.session.close': return this.media.closeSession(String(input.sessionId), context.actor);
-      case 'system.capabilities':
+      case 'system.capabilities': {
+        const allowed = context.grant?.policy && allowedMethods(context.grant.policy);
         return {
           name: 'endlesst-terminal',
           version: this.version,
           apiVersion: 1,
           protocol: DEVICE_PROTOCOL_NAME,
           wireProtocol: DEVICE_PROTOCOL,
-          methods: [...this.methods()],
+          methods: this.methods().filter(name => !allowed || allowed.has(name)),
           deviceId: this.identity.deviceId,
           authRequired: this.identity.authRequired(),
         };
-      case 'system.health': return this.health(context.actor);
+      }
+      case 'system.health': return this.health(context.actor, context.grant?.policy, context.target?.serial?.port);
       case 'system.desktop.get':
       case 'system.desktop.set':
         if (!context.isLocal) throw new DeviceError('FORBIDDEN', '仅本机可以调整后台运行。', 403);
@@ -428,7 +444,10 @@ export class RpcGateway {
         if (spec.name === 'system.update.download') await this.requirePermission('system.update.check', input);
         if (spec.name === 'system.update.install') return this.updates.install(context.signal);
         return spec.name === 'system.update.check' ? this.updates.check(context.signal) : this.updates.download(context.signal);
-      case 'port.list': return this.serial.listPorts();
+      case 'port.list': {
+        const result = await this.serial.listPorts();
+        return context.grant?.policy ? { ports: result.ports.filter(port => port.path === context.target?.serial?.port) } : result;
+      }
       case 'matter.device.pair': return this.matter.pair(String(input.pairingCode), input.name as string | undefined, context.signal);
       case 'power.status':
       case 'power.set': {
@@ -444,7 +463,13 @@ export class RpcGateway {
       case 'matter.attribute.read': return this.matter.read(input as unknown as MatterAttributePath, context.signal);
       case 'matter.attribute.write': return this.matter.write(input as unknown as MatterAttributePath, input.value as MatterValue, context.signal);
       case 'matter.command.invoke': return this.matter.invoke(input as unknown as MatterCommandPath, context.signal);
-      case 'config.targets.list': return { targets: (await this.configStore.read()).targets };
+      case 'bench.control': {
+        const target = context.target ?? (await this.configStore.read()).targets.find(item => item.id === input.targetId);
+        if (!target) throw new DeviceError('INVALID_ARGUMENT', '未找到调试档案。');
+        return this.control.change(target, String(input.action), Number(input.durationMs ?? 60000),
+          context.isLocal ? 'local' : context.actor, context.isLocal, context.grant);
+      }
+      case 'config.targets.list': return { targets: context.target ? [context.target] : (await this.configStore.read()).targets };
       case 'config.targets.save': return { target: await this.configStore.saveTarget(input.target as import('../../common/targets.js').TargetProfile) };
       case 'config.targets.delete': return { removed: await this.configStore.deleteTarget(String(input.id)) };
       case 'session.open':
@@ -554,7 +579,11 @@ export class RpcGateway {
         try {
           if (spec.name === 'access.clients.list') return this.access.service.list();
           if (spec.name === 'access.revoke') return await this.access.service.revoke(String(input.id));
-          return await this.access.service.create(input.mode as 'session' | 'persistent', await this.access.prepare());
+          const policy = input.policy as AccessPolicy | undefined;
+          const direct = input.direct ? this.access.direct : undefined;
+          if (input.direct && !direct) throw new AccessError('DIRECT_DISABLED');
+          const binding = policy && (await boundTarget(this.configStore, policy)).binding;
+          return await this.access.service.create(input.mode as 'session' | 'persistent', direct?.url ?? await this.access.prepare(), policy, binding, direct);
         } catch (error) {
           if (error instanceof AccessError) throw new DeviceError('FORBIDDEN', error.code, 403, { accessError: error.code });
           throw error;
@@ -623,8 +652,11 @@ export class RpcGateway {
           ...(input.height !== undefined ? { height: Number(input.height) } : {}),
           ...(input.settleMs !== undefined ? { settleMs: Number(input.settleMs) } : {}),
         }, context.actor, context.signal);
-      case 'video.list': return this.video.list();
-      case 'video.capture': return this.video.capture(input as never);
+      case 'video.list': {
+        const result = await this.video.list();
+        return context.grant?.policy ? { devices: result.devices.filter(device => device.id === context.target?.video?.deviceId) } : result;
+      }
+      case 'video.capture': return this.video.capture(input as never, Boolean(context.grant?.policy));
       case 'video.stream.start': {
         const result = await this.video.startStream(input as never);
         const device = result.device as { id: string };
@@ -736,15 +768,15 @@ export class RpcGateway {
     return spec.resource?.(params);
   }
 
-  private health(actor: string): Record<string, unknown> {
+  private health(actor: string, policy?: AccessPolicy, port?: string): Record<string, unknown> {
     return {
       status: 'ok',
       protocol: DEVICE_PROTOCOL_NAME,
       uptimeMs: Math.round(process.uptime() * 1000),
       version: this.version,
-      sessions: this.broker.listSessions(actor),
-      leases: this.runtime.leases.snapshot(),
-      ...(this.videoManager ? { video: { stream: this.videoManager.getStreamStatus() } } : {}),
+      sessions: this.broker.listSessions(actor).filter(session => !policy || session.port === port),
+      leases: policy ? [] : this.runtime.leases.snapshot(),
+      ...(!policy && this.videoManager ? { video: { stream: this.videoManager.getStreamStatus() } } : {}),
     };
   }
 

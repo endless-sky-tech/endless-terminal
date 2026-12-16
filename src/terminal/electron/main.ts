@@ -1,14 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray, nativeImage } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startServer, type RunningServer } from '../server.js';
+import { readRuntimeEndpoint } from '../../common/runtime.js';
+import { startServer } from '../server.js';
 import { shutdownP2PRuntime } from '../../common/cloud/p2p.js';
 import { createDesktopUpdater } from './desktop-updater.js';
 import { DesktopPreferences } from './preferences.js';
 
 let mainWindow: BrowserWindow | null = null;
 const videoWindows = new Map<string, BrowserWindow>();
-let server: RunningServer | undefined;
+interface DesktopServer { port: number; close(): Promise<void> }
+let server: DesktopServer | undefined;
 let isQuitting = false;
 let tray: Tray | undefined;
 let preferences: DesktopPreferences;
@@ -28,7 +30,14 @@ function getPort(): number {
   return Number.isFinite(configured) && configured > 0 ? configured : 0;
 }
 
-async function startDesktopServer(): Promise<RunningServer> {
+async function startDesktopServer(): Promise<DesktopServer> {
+  // 仅显式附着。现场服务不可达时绝不另起一个进程争用板卡。
+  if (process.argv.includes('--attach')) {
+    const endpoint = await readRuntimeEndpoint();
+    if (!endpoint || endpoint.host !== desktopLoadHost) throw new Error('未找到本机 Terminal Server。');
+    process.kill(endpoint.pid, 0);
+    return { port: endpoint.port, async close() {} };
+  }
   return startServer({
     desktop: preferences,
     updates: createDesktopUpdater(async () => {
