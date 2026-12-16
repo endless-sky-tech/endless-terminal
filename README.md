@@ -38,9 +38,9 @@ For a scoped invitation, select **Observe board** or **Debug board**, a saved pr
 
 ## Quick start
 
-Download [**v0.2.13** on GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) or [build from source](#build-from-source). On Windows x64, choose [Setup](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe) for in-app updates or [Portable](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). This development release has no native ARM package.
+Download **v0.2.13** from [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13) or [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13), or [build from source](#build-from-source). On Windows x64, choose [Setup](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe) for in-app updates or [Portable](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). This development release has no native ARM package.
 
-To upgrade an existing standalone CLI to this version, run `endlesst-cli update --to 0.2.13`. If the [AtomGit mirror](https://atomgit.com/endless-sky-tech/endlesst-releases/releases) is behind, select GitHub for this command.
+To upgrade an existing standalone CLI to this version, run `endlesst-cli update --to 0.2.13`. If AtomGit is unavailable, you can use GitHub for this update on Linux.
 
 ```sh
 ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.13

@@ -38,9 +38,9 @@
 
 ## 快速连接
 
-从 [GitHub 下载 **0.2.13 开发版**](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13)，或[从源码运行](#源码构建)。Windows x64 推荐 [Setup 安装版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe)，支持应用内更新。[Portable 便携版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) 需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64。本版不含 ARM 原生包。
+从 [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13) 或 [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) 下载 **0.2.13 开发版**，也可[从源码运行](#源码构建)。Windows x64 推荐 [Setup 安装版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe)，支持应用内更新。[Portable 便携版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) 需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64。本版不含 ARM 原生包。
 
-已有独立 CLI 用户可执行 `endlesst-cli update --to 0.2.13`。如果 [AtomGit 镜像](https://atomgit.com/endless-sky-tech/endlesst-releases/releases) 尚未同步，可在 Linux 上临时指定 GitHub 下载。
+已有独立 CLI 用户可执行 `endlesst-cli update --to 0.2.13`。如果无法访问 AtomGit，可在 Linux 上临时指定 GitHub 下载。
 
 ```sh
 ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.13
