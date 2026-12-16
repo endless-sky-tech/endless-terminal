@@ -1,8 +1,27 @@
 # Endless Terminal
 
-通过命令行和 AI Agent 调试远端开发板。把开发板的串口、视频采集卡和键鼠控制器接到一台现场电脑，运行 Terminal。你可以在这台电脑的桌面窗口里操作设备，也可以从另一台机器用 CLI 读取启动日志、截取画面或运行命令。
+**用 Codex 在本地或远程调试真实硬件。** 即使开发板在 SSH 服务启动前就卡住，Codex 也能通过 Endless Terminal 读取串口启动日志、查看采集卡画面，结合源码定位故障。你可以在工位上调试手边的板卡，也可以远程复测实验室里的同一台设备。
+
+**Debug real hardware with Codex, locally or remotely.** When a board fails before SSH starts, Codex can read its serial console and inspect captured video frames through `endlesst-cli`. It can trace the failure to the relevant code and compare boot logs from the same board before and after a fix. The board stays connected to the lab computer, even when the developer is elsewhere.
 
 [官网](https://www.endless-sky-tech.com/) · [Terminal 账号中心](https://terminal.endless-sky-tech.com/account/) · [快速连接](#快速连接) · [源码构建](#源码构建) · [自建 Cloud](docs/运维/self-hosting.md) · [CLI 参考](skills/endlesst-cli/references/commands.md) · [MIT](LICENSE)
+
+## 用 Codex 调试开发板
+
+在连接硬件的电脑上运行 Terminal，在运行 Codex 的电脑上安装 `endlesst-cli`，并让 Codex 读取 [endlesst-cli Skill](skills/endlesst-cli/SKILL.md)。按[快速连接](#快速连接)完成配对，只开放本次调试需要的能力。
+
+| 场景 | 如何连接 | Codex 可以做什么 |
+| --- | --- | --- |
+| 本地调试 | Terminal、CLI 和 Codex 运行在同一台电脑上，板卡通过串口和视频采集卡接入 | 把启动日志中的错误与当前工作区的驱动和配置改动逐项核对 |
+| 远程调试 | 板卡留在实验室，现场人员通过「让 Agent 连接」授权远程开发电脑 | 通过同一套 CLI 读取现场日志和画面，复测时无需现场人员反复复制日志或转发截图 |
+
+例如，升级固件后屏幕黑了。串口日志可以帮助判断系统启动到了哪一步，采集画面可以验证显示输出是否恢复。把下面的任务交给能访问固件源码的 Codex。
+
+> 先确认已配对的目标板和可用串口。只读检查最近一次启动日志，截取一帧视频，找出第一条与显示初始化有关的错误。对照最近的代码改动，给出可验证的原因和最小修复建议。证据不足时列出缺少的信息。不要刷写固件或重启设备。
+
+你把修复版本部署到同一块板卡后，可以让 Codex 重复采集，对比两次日志和画面，分别报告错误是否消失、画面是否恢复。远程协助结束后，在「已授权客户端」撤销访问。
+
+## 项目组件
 
 | 组件 | 用途 |
 | --- | --- |
