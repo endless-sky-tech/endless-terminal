@@ -246,7 +246,7 @@ export const deviceMethodNames = [
   'bench.control', 'config.targets.list', 'config.targets.save', 'config.targets.delete',
   'port.list',
   'session.open', 'session.attach', 'session.inspect', 'session.close', 'session.list', 'session.watch', 'session.join', 'session.resize',
-  'stream.open', 'stream.credit', 'stream.close', 'stream.shutdown',
+  'stream.open', 'stream.credit', 'stream.detach', 'stream.close', 'stream.shutdown',
   'network.tcp.open', 'power.status', 'power.set',
   'host.file.open', 'host.file.finish', 'ssh.file.open', 'ssh.file.finish', 'config.files.get', 'config.files.set',
   'serial.write', 'serial.read', 'serial.wait', 'terminal.exec',

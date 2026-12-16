@@ -419,6 +419,11 @@ export const deviceMethods: readonly DeviceMethodSpec[] = [
     }),
   },
   {
+    name: 'stream.detach',
+    params: z.object({ streamId: streamIdSchema }).strict(),
+    result: z.object({ streamId: streamIdSchema, status: z.literal('detached') }).strict(),
+  },
+  {
     name: 'stream.close',
     params: z.object({ streamId: streamIdSchema }).strict(),
     result: z.looseObject({ streamId: streamIdSchema, status: z.string() }),

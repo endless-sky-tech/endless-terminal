@@ -247,7 +247,7 @@ export function setupDeviceRpc(
       if (!grant?.policy && method === 'session.watch') watchingSessions = true;
       void gateway.invoke(method, params, {
         actor,
-        isLocal, grant,
+        isLocal, grant, ownsStream: id => activeStreams.has(id),
         requestScope,
         requestId,
         deadlineMs: request.success ? request.data.deadlineMs : undefined,

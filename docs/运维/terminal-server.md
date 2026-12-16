@@ -97,17 +97,19 @@ node dist/cli/index.js bench prune --output "$HOME/bench-runs" --days 7 --max-mi
 ```
 
 - `bench view` 由 CLI 在操作电脑的回环地址提供只读网页。用本机浏览器打开临时链接，刷新可对照基线和当前画面、日志、控制者。按 Ctrl+C 关闭，请勿转发链接、代理到公网或在共享终端公开输出。
+- 通过常驻 CLI 使用宿主机、SSH 或 Telnet 主 Shell 时，操作端断开会触发 `stream.detach`。现场 Terminal 进程和 Shell 仍在运行、原授权仍有效时，原会话所有者可在 60 秒内重新附着。主动关闭会结束会话。旧版服务端不支持分离时，代理沿用原来的关闭行为。
 - 串口历史在现场进程内有限保留。断线后显式传入前一次采集文件，才会按游标补读。记录缺口或样本缺失时，先补证据。比较只匹配给定字面文本，图像需要人工或经授权的 Codex 判断。日志错误消失不能证明画面恢复。
 - 采集文件含原始接收内容与截图，保存在操作者指定的私有目录。分享前只预览和导出 `bench compare` 输出的摘要。该摘要没有原始日志、图片或档案明文。清理默认预览，核对后加 `--apply`，只处理格式和名称匹配的采集文件。现场服务原有截图目录单独管理。
 - 现场确认时另测断网、冷启动、拔插同型号设备和撤销后的重连。ARM Linux 网关还需实测目标板驱动、串口和采集卡兼容性、稳定性、功耗与维护成本。
 
 ## 验证范围
 
-2026-12-16 在 Ubuntu 24.04、Node.js 24 上完成源码构建、协议同步检查、609 项 Vitest 用例、4 项 Python 用例及自建 Cloud 的配对与中继联调。包含 5 项使用临时 coturn 进程的回环测试。复现时需将 `ENDLESST_TEST_TURNSERVER` 指向本机测试用 turnserver 可执行文件，否则这 5 项会跳过。
+2026-12-16 在 Ubuntu 24.04、Node.js 24 上完成源码构建、协议同步检查、610 项 Vitest 用例、4 项 Python 用例及自建 Cloud 的配对与中继联调。包含 5 项使用临时 coturn 进程的回环测试。复现时需将 `ENDLESST_TEST_TURNSERVER` 指向本机测试用 turnserver 可执行文件，否则这 5 项会跳过。
 
 | 证据 | 已核对的结果 |
 | --- | --- |
 | [离线与协作测试](../../test/integration/direct.test.ts) | 自签名证书校验、主密钥拒绝、限权、撤销、断线续读、控制权、启动串口绑定和只读快照页面 |
+| [常驻代理测试](../../test/cli/rpc-multiplexer.test.ts)和[重连测试](../../test/integration/cli-recovery.test.ts) | 操作端断开后可重新附着宿主机 Shell 并主动关闭。Cloud 重启后常驻 CLI 恢复连接，现场 Terminal 重启后可新建通道 |
 | [Cloud 授权测试](../../test/platform/device-access.test.ts) | 既有配对与新限权邀请可以分别重连，重连保持权限 |
 | [视频后端](../../test/terminal/ffmpeg-backend.test.ts)与[采集服务](../../test/terminal/video-manager.test.ts) | 模拟 Linux 设备目录和采集进程核对稳定路径及 FFmpeg 参数，限权抓帧拒绝同名替换和重复标识 |
 | [用户服务脚本测试](../../test/scripts/test_terminal_service.py) | 隔离目录中生成证书和单元，模拟 systemctl 操作，重复安装保留证书密钥。单元另经 systemd-analyze verify 解析 |

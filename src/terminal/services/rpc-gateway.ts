@@ -49,6 +49,7 @@ const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 const CANCELLED_MEMORY = 500;
 
 export interface RpcInvokeContext {
+  ownsStream?: (id: string) => boolean;
   grant?: GrantContext;
   actor?: string;
   isLocal?: boolean;
@@ -66,6 +67,7 @@ export interface ServerIdentity {
 }
 
 interface InvocationContext {
+  ownsStream?: (id: string) => boolean;
   grant?: GrantContext;
   target?: Awaited<ReturnType<typeof authorizeAction>>;
   actor: string;
@@ -306,7 +308,7 @@ export class RpcGateway {
     if (this.controllers.has(key)) throw new DeviceError('INVALID_REQUEST', 'Request ID is already active on this connection.', 409);
     const controller = new AbortController();
     this.controllers.set(key, controller);
-    const invocation: InvocationContext = { grant, target, actor, isLocal: context.isLocal ?? actor.startsWith('local:'), requestScope, requestId, operationId: newRpcId(), traceId, timeoutMs, signal: controller.signal };
+    const invocation: InvocationContext = { ownsStream: context.ownsStream, grant, target, actor, isLocal: context.isLocal ?? actor.startsWith('local:'), requestScope, requestId, operationId: newRpcId(), traceId, timeoutMs, signal: controller.signal };
     const promise = this.execute(spec, params, invocation);
     if (idempotencyMapKey) {
       this.idempotency.set(idempotencyMapKey, { digest: digest!, expiresAt: Date.now() + IDEMPOTENCY_TTL_MS, promise });
@@ -498,6 +500,17 @@ export class RpcGateway {
       case 'stream.credit':
         if (this.reliable.get(String(input.streamId))) return this.reliable.credit(String(input.streamId), context.actor, Number(input.credits));
         return this.broker.creditStream(String(input.streamId), context.actor, Number(input.credits));
+      case 'stream.detach': {
+        const streamId = String(input.streamId);
+        const stream = this.broker.stream(streamId);
+        if (!context.ownsStream?.(streamId) || !stream || stream.owner !== context.actor ||
+            stream.parentShellId || !['host', 'ssh', 'telnet'].includes(stream.kind))
+          throw new DeviceError('FORBIDDEN', '只能分离本连接持有的 Shell。', 403);
+        // 先从原 WebSocket 的活动流集合移除，防止旧连接关闭时再次释放已重新附着的 Shell。
+        stream.sink?.closed?.({ streamId });
+        this.releaseStream(streamId);
+        return { streamId, status: 'detached' };
+      }
       case 'stream.close': {
         if (!this.reliable.get(String(input.streamId))) return this.broker.closeStream(String(input.streamId), context.actor);
         this.reliable.require(String(input.streamId), context.actor); this.reliable.close(String(input.streamId));

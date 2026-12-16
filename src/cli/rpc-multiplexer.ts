@@ -23,13 +23,14 @@ export async function startRpcMultiplexer(upstream: DeviceClient) {
     const send = (value: unknown) => { if (socket.readyState !== WebSocket.OPEN) return; if (socket.bufferedAmount > 4 * 1024 * 1024) { socket.close(1013, 'Local consumer is too slow.'); return; } socket.send(Buffer.isBuffer(value) ? value : JSON.stringify(value)); };
     const notification = (message: Record<string, any>) => send(message);
     upstream.notifications.add(notification);
+    const shells = new Set<string>();
     const attach = (id: string) => {
       if (owners.has(id) && owners.get(id) !== socket) throw new CliError('RESOURCE_BUSY', 'Stream is attached to another local client.', 1);
       if (streams.has(id)) return;
       owners.set(id, socket);
       streams.set(id, upstream.subscribeStream(id, event => {
         send('payload' in event ? encodeDeviceDataFrame(event as Parameters<typeof encodeDeviceDataFrame>[0]) : event);
-        if (!('payload' in event) && event.method === 'stream.closed') { streams.get(id)?.(); streams.delete(id); owners.delete(id); }
+        if (!('payload' in event) && event.method === 'stream.closed') { streams.get(id)?.(); streams.delete(id); shells.delete(id); owners.delete(id); }
       }));
     };
     socket.on('message', (raw, binary) => {
@@ -55,6 +56,7 @@ export async function startRpcMultiplexer(upstream: DeviceClient) {
       void upstream.call<Record<string, unknown>>(request.method, params, request.deadlineMs ?? 30000, { id: upstreamId, traceId: request.traceId, idempotencyKey: request.idempotencyKey }).then(result => {
         if (typeof result?.streamId === 'string' && (request.method.startsWith('desktop.') || /(?:open|attach|join|start)$/.test(request.method))) {
           if (socket.readyState !== WebSocket.OPEN) { void upstream.call('stream.close', { streamId: result.streamId }).catch(() => {}); return; }
+          if (/^(host|ssh|telnet)\.shell\.(open|attach)$/.test(request.method)) shells.add(result.streamId);
           attach(result.streamId);
         }
         if (request.method === 'media.session.open') {
@@ -76,7 +78,15 @@ export async function startRpcMultiplexer(upstream: DeviceClient) {
     });
     socket.once('close', () => {
       upstream.notifications.delete(notification);
-      for (const [id, unsubscribe] of streams) { unsubscribe(); owners.delete(id); void upstream.call('stream.close', { streamId: id }).catch(() => {}); }
+      for (const [streamId, unsubscribe] of streams) {
+        unsubscribe(); owners.delete(streamId);
+        // 本地 CLI 退出与关闭远端 Shell 是两个操作。主 Shell 沿用服务端断线保留期限。
+        const method = shells.has(streamId) ? 'stream.detach' : 'stream.close';
+        void upstream.call(method, { streamId }).catch(error => {
+          if (method === 'stream.detach' && error instanceof CliError && error.code === 'METHOD_NOT_FOUND')
+            return upstream.call('stream.close', { streamId }).catch(() => {});
+        });
+      }
       for (const [sessionId, owner] of mediaOwners) {
         if (owner !== socket) continue;
         mediaOwners.delete(sessionId);

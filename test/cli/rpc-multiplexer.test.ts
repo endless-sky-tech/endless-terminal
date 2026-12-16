@@ -129,3 +129,23 @@ it('播放器本机连接断开后释放媒体源，保留同一上游连接的�
     await second.call('media.session.close', { sessionId: secondId });
   } finally { await first.dispose(); await second.dispose(); await proxy.close(); await fixture.close(); }
 }, 15000);
+
+it('常驻代理在本地客户端断开时保留 Shell，另一客户端重新附着后仍可主动关闭', async () => {
+  const fixture = await transferFixture();
+  const proxy = await startRpcMultiplexer(fixture.client);
+  const first = new DeviceClient(proxy.url, proxy.token), next = new DeviceClient(proxy.url, proxy.token);
+  try {
+    const { streamId } = await first.call<{ streamId: string }>('host.shell.open');
+    const state = () => fixture.gateway.broker.stream(streamId);
+    expect(state()?.sink).toBeDefined();
+    await expect(next.call('stream.detach', { streamId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await first.dispose();
+    // 先等代理完成清理，避免 Cloud 重启与错误的 stream.close 互相掩盖。
+    await vi.waitFor(() => expect(state()?.sink).toBeUndefined());
+    expect(state()?.kind).toBe('host');
+    await expect(next.call('host.shell.attach', { streamId })).resolves.toMatchObject({ streamId });
+    expect(state()?.sink).toBeDefined();
+    await next.call('host.shell.close', { streamId });
+    expect(state()).toBeUndefined();
+  } finally { await first.dispose(); await next.dispose(); await proxy.close(); await fixture.close(); }
+});
