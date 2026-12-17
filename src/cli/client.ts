@@ -573,6 +573,7 @@ export class DeviceClient {
 /** 请求期限预算：包含命令自身 timeoutMs 和进程开销。 */
 export function operationBudget(method: string, input: Record<string, unknown>): number {
   let budget = Number(input.timeoutMs ?? (method.startsWith('video.') ? 5000 : 10000));
+  if (method === 'computer.batch') budget = 60000;
   if (method === 'matter.device.pair') budget = 120000;
   if (method === 'hid.keyboard.type') budget = String(input.text ?? '').length * (Number(input.intervalMs ?? 5) + 10);
   return Math.min(2_147_000_000, Math.max(30000, budget + 5000));

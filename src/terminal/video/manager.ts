@@ -1,6 +1,6 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import type {
   ManagedVideoStreamHandle,
@@ -116,21 +116,22 @@ export class VideoManager {
   private readonly pendingSubscriptions = new Map<string, Promise<void>>();
 
   /** 订阅沿用现有采集；不同分辨率明确拒绝，不能重启其他会话的设备。 */
-  async ensureStream(deviceId: string, options: VideoStreamOptions = {}): Promise<void> {
+  async ensureStream(deviceId: string, options: VideoStreamOptions = {}, exact = false): Promise<void> {
     const pending = this.pendingSubscriptions.get(deviceId);
     if (pending) {
       await pending;
-      return this.ensureStream(deviceId, options);
+      return this.ensureStream(deviceId, options, exact);
     }
     const existing = this.findActiveStream(deviceId);
     if (existing) {
+      if (exact && existing.currentDevice.id !== deviceId) throw new DeviceError('UNAVAILABLE', '授权采集源已改变。', 503);
       if ((options.width !== undefined && options.width !== existing.options.width) ||
           (options.height !== undefined && options.height !== existing.options.height)) {
         throw new DeviceError('RESOURCE_BUSY', 'Video device is already streaming at another resolution. Choose Device default or stop the existing capture first.', 409);
       }
       return;
     }
-    const opening = this.createStream(deviceId, options, true).then(() => {});
+    const opening = this.createStream(deviceId, options, true, exact).then(() => {});
     this.pendingSubscriptions.set(deviceId, opening);
     try { await opening; } finally { this.pendingSubscriptions.delete(deviceId); }
   }
@@ -138,14 +139,16 @@ export class VideoManager {
   async createStream(
     deviceId?: string,
     options: VideoStreamOptions = {},
-    automatic = false,
+    automatic = false, exact = false,
   ): Promise<ManagedVideoStreamHandle> {
     const knownDevice = deviceId ? this.knownDevices.get(deviceId) : undefined;
     const existing = deviceId ? this.findActiveStream(deviceId) : undefined;
     if (existing) this.stopStreamEntry(existing);
 
     const devices = await this.listDevices();
-    const device = selectDevice(devices, deviceId, knownDevice);
+    if (exact && devices.filter(d => d.id === deviceId).length !== 1)
+      throw new DeviceError('UNAVAILABLE', '授权采集源缺失或不唯一。', 503);
+    const device = selectDevice(devices, deviceId, exact ? undefined : knownDevice);
     const normalizedOptions = normalizeStreamOptions(options);
 
     const existingForResolvedDevice = this.findActiveStream(device.id);
@@ -415,17 +418,38 @@ export class VideoManager {
     if (!entry.output.destroyed) entry.output.end();
   }
 
+  async regionDigest(bytes: Buffer, region: VideoRegion) {
+    if (!this.backend.processFrame) throw new DeviceError('UNAVAILABLE', '采集后端不支持区域比较。');
+    const dir = await mkdtemp(join(this.capturesDir, 'compare-'));
+    try {
+      const path = join(dir, 'area.png');
+      await this.backend.processFrame(bytes, path, { region, format: 'png', quality: 90, timeoutMs: 5000 });
+      return createHash('sha256').update(await readFile(path)).digest('hex');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+
+  /** 供 Agent 回读，避免轮询在现场留下大量截图。 */
+  async sample(deviceId: string) {
+    await mkdir(this.capturesDir, { recursive: true });
+    const dir = await mkdtemp(join(this.capturesDir, 'sample-'));
+    try {
+      const capture = await this.captureFrame({ deviceId, format: 'png' }, true, dir);
+      if (capture.bytes > 16 * 1024 * 1024) throw new DeviceError('PAYLOAD_TOO_LARGE', '采集画面超过 16 MiB。', 413);
+      return { capture, bytes: await readFile(capture.filePath) };
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+
   async captureFrame(
-    request: VideoCaptureRequest = {}, exact = false,
+    request: VideoCaptureRequest = {}, exact = false, directory = this.capturesDir,
   ): Promise<VideoCaptureRecord> {
-    const run = async () => this.captureFrameUnlocked(request, exact);
+    const run = async () => this.captureFrameUnlocked(request, exact, directory);
     const next = this.captureQueue.then(run, run);
     this.captureQueue = next.then(() => undefined, () => undefined);
     return next;
   }
 
   private async captureFrameUnlocked(
-    request: VideoCaptureRequest, exact: boolean,
+    request: VideoCaptureRequest, exact: boolean, directory: string,
   ): Promise<VideoCaptureRecord> {
     const startedAt = Date.now();
     const knownDevice = request.deviceId ? this.knownDevices.get(request.deviceId) : undefined;
@@ -446,7 +470,7 @@ export class VideoManager {
     const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
     const captureId = createCaptureId();
     const fileName = `${captureId}.${extension}`;
-    const filePath = join(this.capturesDir, fileName);
+    const filePath = join(directory, fileName);
 
     if ((width && !height) || (!width && height)) {
       throw new Error('width and height must be provided together');

@@ -48,7 +48,9 @@ public static class TerminalDesktopWorker
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
@@ -373,7 +375,7 @@ public static class TerminalDesktopWorker
         cache.Add(InvokePattern.Pattern);
         var root = AutomationElement.FromHandle(window).GetUpdatedCache(cache);
         bool truncated = Walk(root, 0, limit, elements, cache);
-        return new { windowId = window.ToInt64().ToString(), title = title.ToString(), bounds = Bounds(WindowBounds(window)),
+        return new { windowId = window.ToInt64().ToString(), title = title.ToString(), target = Target(window), bounds = Bounds(WindowBounds(window)),
                      elements = elements, truncated = truncated };
     }
 
@@ -404,34 +406,81 @@ public static class TerminalDesktopWorker
     {
         image = null;
         var timer = Stopwatch.StartNew();
-        var window = Window(args, true);
-        var target = Target(window);
         var action = Object(args["action"]);
         string kind = Text(action, "kind", "");
+        var window = Window(args, kind != "focus" && kind != "activate" && kind != "backgroundInvoke");
+        var target = Target(window);
+        if (action.ContainsKey("target"))
+        {
+            var saved = Object(action["target"]);
+            if (target.processId != Number(saved, "processId", 0) || target.threadId != Number(saved, "threadId", 0)
+                || target.dpi != Number(saved, "dpi", 0) || target.monitor != Text(saved, "monitor", ""))
+                throw new Fault("RESOURCE_BUSY", "The window identity, display or DPI changed. Take another screenshot.");
+        }
         switch (kind)
         {
+            case "focus":
+                if (!SetForegroundWindow(window) && GetForegroundWindow() != window)
+                {
+                    // 前台切换可能被系统策略拒绝。尝试标准辅助功能接口，并以实际前台句柄为准。
+                    try { AutomationElement.FromHandle(window).SetFocus(); }
+                    catch (InvalidOperationException) { }
+                    catch (COMException) { }
+                }
+                RequireForeground(window);
+                break;
+            case "activate":
+            case "move":
+            case "drag":
             case "click":
             case "scroll":
                 var expected = DecodeBounds(Object(action["windowBounds"]));
                 var point = new Point { X = Number(action, "x", 0), Y = Number(action, "y", 0) };
-                if (action.ContainsKey("target"))
-                {
-                    var saved = Object(action["target"]);
-                    if (target.processId != Number(saved, "processId", 0) || target.threadId != Number(saved, "threadId", 0)
-                        || target.dpi != Number(saved, "dpi", 0) || target.monitor != Text(saved, "monitor", ""))
-                        throw new Fault("RESOURCE_BUSY", "The window identity, display or DPI changed. Take another screenshot.");
-                }
                 if (WindowBounds(window) != expected || !expected.Contains(point.X, point.Y) || GetAncestor(WindowFromPoint(point), 2) != window)
                     throw new Fault("RESOURCE_BUSY", "The window bounds or input target changed. Take another screenshot.");
+                var end = new Point { X = Number(action, "toX", 0), Y = Number(action, "toY", 0) };
+                if (kind == "drag" && (!expected.Contains(end.X, end.Y) || GetAncestor(WindowFromPoint(end), 2) != window))
+                    throw new Fault("RESOURCE_BUSY", "Drag endpoint outside target window.");
                 if (!SetCursorPos(point.X, point.Y)) throw new Fault("UNAVAILABLE", "Windows could not move the pointer.");
-                RequireForeground(window);
+                if (kind != "activate") RequireForeground(window);
                 if (WindowBounds(window) != expected || GetAncestor(WindowFromPoint(point), 2) != window)
                     throw new Fault("RESOURCE_BUSY", "The window moved or another window covered the input point.");
+                if (kind == "activate")
+                {
+                    // 只在调用者明确选中的标准标题栏上点击，不允许激活操作落在内容或关闭按钮上。
+                    IntPtr hit;
+                    var packed = new IntPtr((point.Y << 16) | (point.X & 65535));
+                    if (SendMessageTimeout(window, 0x84, IntPtr.Zero, packed, 2, 250, out hit) == IntPtr.Zero
+                        || hit.ToInt32() != 2 || WindowFromPoint(point) != window || WindowBounds(window) != expected)
+                        throw new Fault("RESOURCE_BUSY", "Choose a visible caption point on the selected window.");
+                    Send(new[] { MouseEvent(2), MouseEvent(4) });
+                    for (int i = 0; i < 20 && GetForegroundWindow() != window; i++) Thread.Sleep(10);
+                    RequireForeground(window);
+                    break;
+                }
+                if (kind == "move") break;
                 if (kind == "scroll") Send(new[] { MouseEvent(0x0800, unchecked((uint)(Number(action, "ticks", 0) * 120))) });
                 else
                 {
                     uint down = Text(action, "button", "left") == "right" ? 8u : Text(action, "button", "left") == "middle" ? 32u : 2u;
-                    Send(new[] { MouseEvent(down), MouseEvent(down * 2) });
+                    if (kind == "click") Send(new[] { MouseEvent(down), MouseEvent(down * 2) });
+                    else
+                    {
+                        // 拖拽是单个有界动作，异常和焦点丢失时也要松开按钮。
+                        Send(new[] { MouseEvent(down) });
+                        try
+                        {
+                            for (int step = 1; step <= 10; step++)
+                            {
+                                RequireForeground(window);
+                                if (!SetCursorPos(point.X + (end.X - point.X) * step / 10,
+                                                  point.Y + (end.Y - point.Y) * step / 10))
+                                    throw new Fault("UNAVAILABLE", "Drag interrupted.");
+                                Thread.Sleep(10);
+                            }
+                        }
+                        finally { Send(new[] { MouseEvent(down * 2) }); }
+                    }
                 }
                 break;
             case "type":
@@ -450,12 +499,16 @@ public static class TerminalDesktopWorker
                 foreach (int modifier in modifiers.Distinct().Reverse()) keys.Add(KeyEvent(modifier, 0, KeyUp));
                 Send(keys.ToArray());
                 break;
+            case "backgroundInvoke":
             case "invoke":
                 var control = Find(window, Text(action, "automationId", ""));
                 object invoke;
                 if (control == null || !control.Current.IsEnabled || !control.TryGetCurrentPattern(InvokePattern.Pattern, out invoke))
                     throw new Fault("UNAVAILABLE", "An enabled, invokable control was not found.");
-                RequireForeground(window);
+                if (kind == "invoke") RequireForeground(window);
+                else if (control.Current.IsPassword || control.Current.Name != Text(action, "name", "")
+                    || control.Current.ControlType.ProgrammaticName != Text(action, "role", ""))
+                    throw new Fault("RESOURCE_BUSY", "Control changed. Refresh the snapshot.");
                 ((InvokePattern)invoke).Invoke();
                 break;
             default:

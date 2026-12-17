@@ -6,7 +6,7 @@ export const TRANSFER_CHUNK_BYTES = 64 * 1024;
 export const TRANSFER_WINDOW = 16;
 export interface ReliableEndpoint {
   kind: 'tcp' | 'file' | 'exec' | 'desktop';
-  capability: 'network' | 'host' | 'ssh';
+  capability: 'network' | 'host' | 'ssh' | 'video';
   owner: string;
   local: boolean;
   read?: () => Promise<Buffer | null>;

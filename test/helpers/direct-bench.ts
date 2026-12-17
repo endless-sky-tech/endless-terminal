@@ -17,15 +17,15 @@ export const target = { id: randomUUID(), name: 'Bench A', boardId: 'A', firmwar
   serial: { port: '/dev/mockA', baudRate: 115200, serialNumber: '1' }, video: { deviceId: 'camera-A' } };
 
 /** 只替换硬件边界。临时证书、授权、串口会话、WSS 与 RPC 使用真实实现。 */
-export async function startTestBench(dir: string, webDir?: string) {
+export async function startTestBench(dir: string, webDir?: string, ip: '127.0.0.1' | '192.168.93.1' = '127.0.0.1') {
   const listener = createServer();
-  await new Promise<void>((resolve, reject) => listener.once('error', reject).listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve, reject) => listener.once('error', reject).listen(0, ip, resolve));
   const port = (listener.address() as { port: number }).port;
   await new Promise<void>(resolve => listener.close(() => resolve()));
   const cert = join(dir, 'cert.pem'), key = join(dir, 'key.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
-    '-nodes', '-days', '2', '-subj', '/CN=Terminal', '-addext', 'subjectAltName=IP:127.0.0.1', '-out', cert, '-keyout', key], { stdio: 'ignore' });
-  const server = await startServer({ offline: true, direct: { url: 'https://127.0.0.1:' + port, cert, key },
+    '-nodes', '-days', '2', '-subj', '/CN=Terminal', '-addext', 'subjectAltName=IP:' + ip, '-out', cert, '-keyout', key], { stdio: 'ignore' });
+  const server = await startServer({ offline: true, direct: { url: 'https://' + ip + ':' + port, cert, key },
     configDir: dir, capturesDir: dir, webDir });
   const admin = new DeviceClient(server.address);
   try {

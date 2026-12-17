@@ -53,6 +53,8 @@ export function createTargetsController({ rpc, capture, apply }) {
     const title = name.value.trim(); if (!title) throw new Error(t('请为档案填写一个名称。'));
     const target = { ...await capture(), power: selected()?.power,
       boardId: byId('target-board').value.trim() || undefined, firmware: byId('target-firmware').value.trim() || undefined, id: selected()?.id || crypto.randomUUID(), name: title };
+    const video = selected()?.video;
+    if (video?.activeArea && video.deviceId === target.video?.deviceId) target.video.activeArea = video.activeArea;
     const result = await rpc.call('config.targets.save', { target });
     targets = [...targets.filter(value => value.id !== result.target.id), result.target]; render(result.target.id); setText(status, () => t('已保存，下次可直接选择这个档案。'));
   }));

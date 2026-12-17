@@ -477,8 +477,8 @@ export class SessionBroker {
     const current = this.requireStream(streamId);
     for (const previous of [...this.streams.values()]) if (previous.id !== current.id && previous.kind === 'video' && previous.deviceId === current.deviceId && previous.owner === current.owner && !previous.sink) this.removeStream(previous.id);
   }
-  releaseVideoParticipantsForOwner(actor: string): void {
-    for (const stream of [...this.streams.values()]) if (stream.kind === 'video' && stream.owner === actor) this.removeStream(stream.id);
+  releaseVideoParticipantsForOwner(actor?: string): void {
+    for (const stream of [...this.streams.values()]) if (stream.kind === 'video' && (actor === undefined || stream.owner === actor)) this.removeStream(stream.id);
   }
   releaseSharedParticipantsForOwner(actor: string): void {
     for (const stream of [...this.streams.values()]) if (stream.parentShellId && stream.owner === actor) this.removeStream(stream.id);

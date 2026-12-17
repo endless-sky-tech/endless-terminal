@@ -1,6 +1,6 @@
 {
   "name": "endlesst-cli",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "private": true,
   "description": "Endless Terminal CLI, desktop gateway, device protocol and self-hosted Cloud",
   "author": "Endless Sky Tech",
@@ -67,7 +67,7 @@
     "test:platform": "vitest run test/platform",
     "test:common": "vitest run test/common",
     "test:integration": "vitest run test/integration",
-    "test:regression": "vitest run --config test/regression/vitest.config.ts journeys performance",
+    "test:regression": "vitest run --config test/regression/vitest.config.ts journeys performance kvm",
     "test:e2e": "vitest run --config test/regression/vitest.config.ts journeys",
     "test:perf": "vitest run --config test/regression/vitest.config.ts performance",
     "test:soak": "vitest run --config test/regression/vitest.config.ts soak",
@@ -115,12 +115,18 @@
       "node_modules/ffmpeg-static/**/*",
       "node_modules/node-gyp-build/**/*",
       "node_modules/@node-datachannel/**/*",
+      "node_modules/@trycua/**/*",
+      "node_modules/@ubjs/**/*",
       "node_modules/ssh2/lib/protocol/crypto/**/*",
       "node_modules/cpu-features/**/*",
       "node_modules/node-pty/**/*"
     ],
     "npmRebuild": false,
     "win": {
+      "files": [
+        "!node_modules/@trycua/cua-driver-{linux,darwin}-*/**/*",
+        "!node_modules/@ubjs/node-{linux,darwin}-*/**/*"
+      ],
       "extraResources": [
         {
           "from": "scripts/windows",

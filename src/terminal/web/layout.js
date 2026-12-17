@@ -1554,13 +1554,17 @@ createTargetsController({
   async capture() {
     const baudRate = selectedBaudRate();
     if (portSel.value && (!Number.isInteger(baudRate) || baudRate < 1 || baudRate > 4000000)) throw new Error(t('请先填写有效的串口波特率。'));
-    const port = availablePorts.find(value => value.path === portSel.value);
-    const serial = portSel.value ? { port: portSel.value, baudRate,
-      ...Object.fromEntries(['serialNumber', 'vendorId', 'productId'].filter(key => port?.[key]).map(key => [key, port[key]])) } : undefined;
+    const { ports } = await rpc.call('port.list');
+    const bind = device => {
+      const port = ports.find(value => value.path === device.port);
+      return { ...device, ...Object.fromEntries(['serialNumber', 'vendorId', 'productId']
+        .filter(key => port?.[key]).map(key => [key, port[key]])) };
+    };
+    const serial = portSel.value ? bind({ port: portSel.value, baudRate }) : undefined;
     const deviceId = videos.getSelectedDeviceId();
     const { hid } = await rpc.call('hid.config.get');
     return { serial, video: deviceId ? { deviceId, name: videos.getDeviceLabel(deviceId) } : undefined,
-      hid, ssh: captureSshTarget(), telnet: captureTelnetTarget(), commandIds: commandLibrary.filter(command => !targetCommandIds || targetCommandIds.has(command.id)).map(command => command.id) };
+      hid: { keyboard: bind(hid.keyboard), mouse: bind(hid.mouse) }, ssh: captureSshTarget(), telnet: captureTelnetTarget(), commandIds: commandLibrary.filter(command => !targetCommandIds || targetCommandIds.has(command.id)).map(command => command.id) };
   },
   async apply(target) {
     const ensureIdle = () => {
@@ -1589,7 +1593,18 @@ createTargetsController({
       selectedVideo = matches[0].id;
     }
     ensureIdle();
-    if (target.hid) await rpc.call('hid.config.set', { hid: target.hid });
+    if (target.hid) {
+      const connection = ({ serialNumber, vendorId, productId, ...device }) => {
+        if (serialNumber) {
+          const matches = availablePorts.filter(p => p.serialNumber === serialNumber &&
+            (!vendorId || p.vendorId === vendorId) && (!productId || p.productId === productId));
+          if (matches.length !== 1 || matches[0].path !== device.port)
+            throw new Error(t('无法唯一识别档案中的串口设备，请接入原设备后重试。'));
+        }
+        return device;
+      };
+      await rpc.call('hid.config.set', { hid: { keyboard: connection(target.hid.keyboard), mouse: connection(target.hid.mouse) } });
+    }
     portSel.value = selectedPort;
     if (target.serial) {
       setBaudRate(target.serial.baudRate);

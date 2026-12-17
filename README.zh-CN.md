@@ -34,17 +34,19 @@
 
 [源码构建](#源码构建)后可在 Linux 现场电脑运行 [Terminal Server](docs/运维/terminal-server.md)。通过附带证书的邀请，在回环、局域网或 VPN 内配对，无需运行 Cloud。管理界面保留在回环地址。用 `python scripts/terminal_service.py preview` 预览用户服务。
 
-在「让 Agent 连接」中选择观察或调试、档案和时长。用 `bench capture` 采集接收日志和画面，`bench compare` 对照报错，`bench view` 在操作电脑的浏览器中查看前后画面。限权调试者写串口或控制供电前，先执行 `bench claim`。用 `node dist/cli/index.js schema bench` 查看选项。两端都使用 0.2.13。Linux 常驻服务从源码构建。
+在「让 Agent 连接」中选择观察或调试、档案和时长。用 `bench capture` 采集接收日志和画面，`bench compare` 对照报错，`bench view` 在操作电脑的浏览器中查看前后画面。限权调试者写串口或控制供电前，先执行 `bench claim`。用 `node dist/cli/index.js schema bench` 查看选项。两端都使用 0.2.14。Linux 常驻服务从源码构建。
 
 ## 快速连接
 
-从 [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.13) 或 [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.13) 下载 **0.2.13 开发版**，也可[从源码运行](#源码构建)。Windows x64 推荐 [Setup 安装版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Setup-0.2.13-x64.exe)，支持应用内更新。[Portable 便携版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.13/Endless.Terminal-Portable-0.2.13-x64.exe) 需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64。本版不含 ARM 原生包。
+从 [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.14) 或 [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.14) 下载 **0.2.14 开发版**，也可[从源码运行](#源码构建)。Windows x64 推荐 [Setup 安装版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.14/Endless.Terminal-Setup-0.2.14-x64.exe)，支持应用内更新。[Portable 便携版](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.14/Endless.Terminal-Portable-0.2.14-x64.exe) 需手动升级。独立 CLI 支持 Windows x64 和 Linux glibc x64。本版不含 ARM 原生包。
 
-已有独立 CLI 用户可执行 `endlesst-cli update --to 0.2.13`。如果无法访问 AtomGit，可在 Linux 上临时指定 GitHub 下载。
+已有独立 CLI 用户可执行 `endlesst-cli update --to 0.2.14`。如果无法访问 AtomGit，可在 Linux 上临时指定 GitHub 下载。
 
 ```sh
-ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.13
+ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.14
 ```
+
+使用 Windows 后台控件操作或 USB KVM 时，请同时升级 CLI 和 Terminal。参阅[操作示例](skills/endlesst-cli/references/commands.md)和[实测范围](docs/测试/Windows与KVM局域网验证.md)。
 
 1. 在现场 Windows 电脑启动 Terminal。首次启动默认连接官方 Cloud，可在「设置 → 高级连接设置」关闭云注册或切换到自建服务。
 2. 在「设置 → 能力权限」关闭用不到的能力。宿主机命令默认开启，持有相应权限的客户端可以使用 Terminal 进程能访问的文件、网络和硬件。

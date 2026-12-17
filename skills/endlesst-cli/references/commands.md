@@ -253,6 +253,57 @@ endlesst-cli cloud remove --name ecs
 `session list` / `session attach` 需要目标设备提供相应的共享会话方法。`session attach` 加入已有 SSH、Telnet 或宿主机 shell，双方可输入和控制；最后参与端退出才关闭进程，不支持 `--json`。串口用原有 connect/watch/write，视频生产流自动显示为 UVC 会话；默认不打开视频。原生 C++ 服务不公布桌面专属共享会话方法，CLI 返回明确的 `INCOMPATIBLE_SERVER`。
 
 
+## 按目标操作 Windows 与被测设备
+
+先用 `schema computer` 核对 CLI，用 `device status` 核对 Terminal 的方法。需要两端都具备对应的 `computer.*` 方法。缺失时报告版本或授权问题，禁止把被测设备输入转发到 Windows。命令行中的 `--device` 选择 Terminal 配对条目，`--target` 选择该条目可见的操作对象。
+
+```sh
+endlesst-cli computer list --device lab-host --json
+endlesst-cli desktop windows --device lab-host --process powershell --json
+endlesst-cli computer capture --device lab-host --target host --window-id "$window" --json
+endlesst-cli computer type --device lab-host --target host --frame-id "$frame" --text KVM-2026 --after-capture --json
+
+endlesst-cli computer list --device lab-board --json
+endlesst-cli bench claim --device lab-board --id "$board" --json
+endlesst-cli computer capture --device lab-board --target "$board" --json
+endlesst-cli computer key --device lab-board --target "$board" --frame-id "$frame" --key Down --after-capture --json
+endlesst-cli computer click --device lab-board --target "$board" --frame-id "$next" --x 250 --y 285 --after-capture --json
+endlesst-cli computer wait --device lab-board --target "$board" --frame-id "$last" --region '{"x":20,"y":40,"w":300,"h":150}' --timeout-ms 3000 --json
+endlesst-cli bench release --device lab-board --id "$board" --json
+```
+
+- 分别选择已核实的宿主机窗口编号 `$window` 和板卡档案 UUID `$board`。每行的帧变量取同一授权、同一目标上一步返回的 `frameId`，图片在 `filePath`。帧最多有效 30 秒，输入后使用新帧。示例坐标必须按现场图片重新确定。
+- Windows 坐标和键盘输入要求窗口在前台。显式切换可调用 `desktop input --window-id "$window" --action '{"kind":"focus"}'`。若系统拒绝，可在新截图上确认可见的标准标题栏，用 `activate` 动作指定 `captureId`、`x`、`y` 点击该处，随后重新抓帧。焦点丢失要停止操作。
+- 鼠标支持 `move`、`click`、`drag`、`scroll`。以截图左上角为原点。拖动终点用 `--to-x`、`--to-y`，滚轮用 `--ticks`。键盘组合键可用 `--key A --modifiers ctrl`。被测设备文本限美式键盘可编码字符，被测设备的键盘动作可以不带帧。
+- 板卡授权中，`video.capture` 允许抓帧，`video.stream` 另允许订阅和等待画面变化，`hid.control` 允许申请键鼠控制权，后两者均需同时授予抓帧。串口读写要另行授权，调试口必须与键鼠口分开。Windows 只读用 `desktop.read`，可输入用 `desktop`，两端分别配对。
+- `wait --frame-id` 比较可选区域或全图，画面变化不保证指定页面已打开。超时返回 `matched=false`。操作返回 `applied=true` 只说明输入已发送，若同时有 `captureError`，先单独抓帧核对，不自动再发。失败路径也要释放控制权。
+
+## 快照与后台控制
+
+先取快照，按该客户端最近一次快照中的 `actionable=true` 元素操作。引用单次消费且最多有效 30 秒。文字需完整匹配且唯一，忽略空白和大小写。Windows 控件操作优先使用 Cua Driver。仅首次初始化失败时自动选 UIA，检查返回的 `engine`。若希望初始化失败即停止，传 `--engine cua`。显式指定 `--engine uia` 可直接使用原生 UIA。若驱动未确认效果，用页面结果判断，避免重发。
+
+```bash
+endlesst-cli computer snapshot --device lab-host --target host --window-id "$window" --json
+endlesst-cli computer click --device lab-host --target host --ref "$ref" --after-capture --json
+endlesst-cli computer wait --device lab-host --target host --window-id "$window" --text "PASS Verify invoked" --json
+```
+
+被测设备需要 Terminal 端 MaaFramework。模板用 `snapshot --template settings.png` 获取引用。文字和模板等待返回结构化结果，按需单独抓帧。画面变动时重新观察。
+
+```bash
+endlesst-cli bench claim --device lab-board --id "$board" --json
+endlesst-cli computer snapshot --device lab-board --target "$board" --json
+endlesst-cli computer click --device lab-board --target "$board" --text "打开设置" --after-capture --json
+endlesst-cli computer wait --device lab-board --target "$board" --text "系统设置" --json
+endlesst-cli bench release --device lab-board --id "$board" --json
+```
+
+同一目标可通过 batch 顺序执行 1 到 8 个步骤，两次点击之间必须等待文字。某步失败后停止，查看 completed 和 reason。已执行的步骤不会回滚，禁止直接重放整批命令。
+
+```bash
+endlesst-cli computer batch --device lab-host --target host --window-id "$window" --steps '[{"op":"wait","text":"Verify"},{"op":"click","text":"Verify"},{"op":"wait","text":"PASS Verify invoked"}]' --json
+```
+
 ## Windows 宿主机桌面
 
 ```text

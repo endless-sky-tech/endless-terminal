@@ -242,6 +242,7 @@ export const deviceMethodNames = [
   'system.capabilities', 'system.health', 'system.history',
   'system.update.check', 'system.update.download', 'system.update.install',
   'system.desktop.get', 'system.desktop.set',
+  'computer.list', 'computer.snapshot', 'computer.batch', 'computer.capture', 'computer.wait', 'computer.click', 'computer.move', 'computer.drag', 'computer.scroll', 'computer.key', 'computer.type',
   'desktop.windows', 'desktop.capture', 'desktop.inspect', 'desktop.input',
   'bench.control', 'config.targets.list', 'config.targets.save', 'config.targets.delete',
   'port.list',

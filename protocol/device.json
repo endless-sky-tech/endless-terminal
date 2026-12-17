@@ -1505,7 +1505,8 @@
                   "type": "string",
                   "enum": [
                     "serial",
-                    "power"
+                    "power",
+                    "hid"
                   ]
                 },
                 "owner": {
@@ -1642,6 +1643,38 @@
                     "name": {
                       "type": "string",
                       "maxLength": 256
+                    },
+                    "activeArea": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1685,6 +1718,18 @@
                           "minimum": 1,
                           "maximum": 4000000
                         },
+                        "serialNumber": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "vendorId": {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        "productId": {
+                          "type": "string",
+                          "maxLength": 32
+                        },
                         "driver": {
                           "type": "string",
                           "const": "ch9329"
@@ -1717,6 +1762,18 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 4000000
+                        },
+                        "serialNumber": {
+                          "type": "string",
+                          "maxLength": 256
+                        },
+                        "vendorId": {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        "productId": {
+                          "type": "string",
+                          "maxLength": 32
                         },
                         "driver": {
                           "type": "string",
@@ -1902,6 +1959,38 @@
                   "name": {
                     "type": "string",
                     "maxLength": 256
+                  },
+                  "activeArea": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "width": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "height": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -1945,6 +2034,18 @@
                         "minimum": 1,
                         "maximum": 4000000
                       },
+                      "serialNumber": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "vendorId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "productId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
                       "driver": {
                         "type": "string",
                         "const": "ch9329"
@@ -1977,6 +2078,18 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 4000000
+                      },
+                      "serialNumber": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "vendorId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "productId": {
+                        "type": "string",
+                        "maxLength": 32
                       },
                       "driver": {
                         "type": "string",
@@ -2159,6 +2272,38 @@
                   "name": {
                     "type": "string",
                     "maxLength": 256
+                  },
+                  "activeArea": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "width": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "height": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -2202,6 +2347,18 @@
                         "minimum": 1,
                         "maximum": 4000000
                       },
+                      "serialNumber": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "vendorId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "productId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
                       "driver": {
                         "type": "string",
                         "const": "ch9329"
@@ -2234,6 +2391,18 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 4000000
+                      },
+                      "serialNumber": {
+                        "type": "string",
+                        "maxLength": 256
+                      },
+                      "vendorId": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "productId": {
+                        "type": "string",
+                        "maxLength": 32
                       },
                       "driver": {
                         "type": "string",
@@ -2829,7 +2998,7 @@
               },
               "actions": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -2839,7 +3008,10 @@
                     "video.capture",
                     "power",
                     "host.exec",
-                    "desktop"
+                    "desktop",
+                    "desktop.read",
+                    "hid.control",
+                    "video.stream"
                   ]
                 }
               },
@@ -2943,7 +3115,7 @@
                     },
                     "actions": {
                       "minItems": 1,
-                      "maxItems": 6,
+                      "maxItems": 9,
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -2953,7 +3125,10 @@
                           "video.capture",
                           "power",
                           "host.exec",
-                          "desktop"
+                          "desktop",
+                          "desktop.read",
+                          "hid.control",
+                          "video.stream"
                         ]
                       }
                     },

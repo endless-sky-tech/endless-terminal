@@ -26,10 +26,10 @@ export type DirectEndpoint = z.infer<typeof directEndpointSchema>;
 
 export const accessPolicySchema = z.object({
   targetId: z.uuid().optional(),
-  actions: z.array(z.enum(['serial.read', 'serial.write', 'video.capture', 'power', 'host.exec', 'desktop'])).min(1).max(6),
+  actions: z.array(z.enum(['serial.read', 'serial.write', 'video.capture', 'power', 'host.exec', 'desktop', 'desktop.read', 'hid.control', 'video.stream'])).min(1).max(9),
   durationMs: z.number().int().min(1000).max(30 * 86400000),
 }).strict().refine(({ targetId, actions }) => actions.every(action =>
-  Boolean(targetId) === !['host.exec', 'desktop'].includes(action)), '设备操作需指定档案，主机权限须单独授予。');
+  Boolean(targetId) === !['host.exec', 'desktop','desktop.read'].includes(action)), '设备操作需指定档案，主机权限须单独授予。');
 export type AccessPolicy = z.infer<typeof accessPolicySchema>;
 export const inviteParams = z.object({
   mode: accessModeSchema, direct: z.boolean().optional(), policy: accessPolicySchema.optional(),

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import type { BoardImage } from '../common/device/computer.js';
 import { dirname } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { readFile } from 'node:fs/promises';
@@ -87,7 +89,7 @@ function buildDesktopAction(input: Record<string, unknown>) {
   for (const key of ['captureId', 'x', 'y', 'button', 'ticks']) delete input[key];
 }
 
-async function saveDesktopImage(client: DeviceClient, handle: ReturnType<typeof desktopCaptureResult.parse>, timeout: number, output?: string) {
+async function saveDesktopImage(client: DeviceClient, handle: ReturnType<typeof desktopCaptureResult.parse> | BoardImage, timeout: number, output?: string) {
   const { capture } = handle;
   const stream = new RemoteStream(client, handle);
   const timer = setTimeout(() => stream.destroy(new CliError('REQUEST_TIMEOUT', 'Downloading the desktop image timed out.', 3)), timeout);
@@ -103,6 +105,8 @@ async function saveDesktopImage(client: DeviceClient, handle: ReturnType<typeof 
     clearTimeout(timer);
     stream.destroy();
   }
+  if ('sha256' in capture && createHash('sha256').update(data).digest('hex') !== capture.sha256)
+    throw new CliError('IMAGE_HASH_MISMATCH', '采集画面校验失败。', 1);
   const filePath = await saveFile(String(output ?? artifactPath(capture.mimeType === 'image/png' ? 'png' : 'jpg')), data);
   return { capture, filePath };
 }
@@ -296,7 +300,7 @@ async function main(): Promise<void> {
     input[name] = false;
   }
   if (values['data-file']) {
-    const key = command === 'serial write' ? 'data' : ['serial exec', 'ssh exec', 'host exec'].includes(command) ? 'command' : command === 'hid keyboard type' ? 'text' : undefined;
+    const key = command === 'serial write' ? 'data' : ['serial exec', 'ssh exec', 'host exec'].includes(command) ? 'command' : ['hid keyboard type', 'computer type'].includes(command) ? 'text' : undefined;
     if (!key || input[key] !== undefined) throw new CliError('INVALID_ARGUMENT', '--data-file 仅用于 write、exec、keyboard type，且不能重复提供文本。', 2);
     input[key] = await inputFile(String(values['data-file']));
   }
@@ -341,6 +345,13 @@ async function main(): Promise<void> {
     buildDesktopAction(input);
     if (values.output && input.afterCapture !== true) throw new CliError('INVALID_ARGUMENT', '--output requires --after-capture for desktop input.', 2);
   }
+  const computerMethod = spec?.method.startsWith('computer.') ? deviceMethod(spec.method) : undefined;
+  if (computerMethod && !computerMethod.params.safeParse(input).success)
+    throw new CliError('INVALID_ARGUMENT', '目标和参数组合无效，请查看 ' + command + ' --help。', 2);
+  if (command === 'computer wait' && !input.frameId && outputFile)
+    throw new CliError('INVALID_ARGUMENT', '文字或模板等待返回快照，请用 computer capture 保存图片。', 2);
+  if (computerMethod && outputFile && !['computer capture','computer wait'].includes(command) && input.afterCapture !== true)
+    throw new CliError('INVALID_ARGUMENT', '输入命令使用 --output 需要 --after-capture。', 2);
   const desktopMethod = spec?.method.startsWith('desktop.') ? deviceMethod(spec.method) : undefined;
   if (desktopMethod) {
     const parsedInput = desktopMethod.params.safeParse(input);
@@ -411,6 +422,8 @@ async function main(): Promise<void> {
     try {
       result = await client.call(commandSpec.method, input, timeout);
     } catch (error) {
+      if (computerMethod && error instanceof CliError && error.code === 'METHOD_NOT_FOUND')
+        throw new CliError('INCOMPATIBLE_SERVER', '该 Terminal 未提供 ' + computerMethod.name + '，请检查版本及授权。', 3, error.data);
       if (desktopMethod && error instanceof CliError && error.code === 'METHOD_NOT_FOUND') {
         throw new CliError('INCOMPATIBLE_SERVER', `The target does not provide ${desktopMethod.name}. Use a Windows Terminal build with desktop control and check its methods with endlesst-cli device status.`, 3, error.data);
       }
@@ -428,6 +441,23 @@ async function main(): Promise<void> {
       const path = await saveFile(String(values.output ?? artifactPath(capture.mimeType === 'image/png' ? 'png' : 'jpg')), data);
       const { dataBase64: _dataBase64, ...metadata } = capture as unknown as Record<string, unknown>;
       result = { capture: metadata, filePath: path };
+    }
+    if (computerMethod && command !== 'computer list') {
+      const view = computerMethod.result.parse(result) as Record<string, unknown>;
+      const { streamId, chunkBytes, window, capture, ...outcome } = view;
+      result = { target: input.target, ...outcome };
+      if (streamId) {
+        try {
+          const saved = await saveDesktopImage(client, view as BoardImage, timeout, outputFile);
+          result = { target: input.target, ...outcome, frameId: saved.capture.captureId, ...saved };
+        } catch (error) {
+          if (!outcome.applied) throw error;
+          const failure = error instanceof CliError ? error : new CliError('LOCAL_ERROR', (error as Error).message, 1);
+          result = { target: input.target, ...outcome, captureError: { code: failure.code, message: failure.message } };
+          process.exitCode = failure.exitCode;
+        }
+      }
+      if (outcome.captureError || outcome.matched === false || outcome.stopped === true) process.exitCode ||= 1;
     }
     if (commandSpec.method === 'desktop.capture') {
       result = await saveDesktopImage(client, desktopCaptureResult.parse(result), timeout, outputFile);

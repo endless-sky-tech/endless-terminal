@@ -64,24 +64,47 @@ export class WindowsDesktopService {
     return desktopInspectResult.parse((await this.worker.invoke('inspect', args, context.signal)).value);
   }
 
-  async input(args: DesktopInputParams, context: DesktopContext) {
+  async invokeControl(windowId: string, control: { name: string; role: string; automationId: string; target: object },
+    context: DesktopContext) {
+    this.targets.delete(context.actor);
+    const result = await this.worker.invoke('input', { windowId, action: { kind: 'backgroundInvoke', ...control } }, context.signal);
+    return desktopInputOutcome.parse((result.value as { outcome: unknown }).outcome);
+  }
+
+  windowForFrame(actor: string, frameId?: string) {
+    const saved = this.targets.get(actor);
+    if (!saved || saved.id !== frameId || saved.expires <= performance.now())
+      throw new DeviceError('INVALID_ARGUMENT', '请使用本客户端最新的 Windows 截图。');
+    return saved.image.windowId;
+  }
+
+  async input(args: DesktopInputParams, context: DesktopContext, consumeFrame = false) {
     if (args.afterCapture) this.requireCaptureSlot(context.actor);
     const { action } = args;
     let nativeAction: object = action;
-    if (action.kind === 'click' || action.kind === 'scroll') {
+    if ('captureId' in action) {
       const target = this.targets.get(context.actor);
       if (!target || target.expires <= performance.now() || target.id !== action.captureId || target.image.windowId !== args.windowId) {
         throw new DeviceError('INVALID_ARGUMENT', 'Take a fresh screenshot of the target window before using coordinates.');
       }
       const { bounds, windowBounds, width, height } = target.image;
-      if (action.x >= width || action.y >= height) throw new DeviceError('INVALID_ARGUMENT', 'Input point is outside the captured image.');
+      if (action.x >= width || action.y >= height || (action.kind === 'drag' && (action.toX >= width || action.toY >= height))) throw new DeviceError('INVALID_ARGUMENT', 'Input point is outside the captured image.');
       nativeAction = {
-        kind: action.kind, ...(action.kind === 'click' ? { button: action.button } : { ticks: action.ticks }), windowBounds,
+        kind: action.kind, ...('ticks' in action ? { ticks: action.ticks } : { button: 'button' in action ? action.button : undefined }),
+        ...(action.kind === 'drag' ? {
+          toX: bounds.x + Math.floor((action.toX + 0.5) * bounds.width / width),
+          toY: bounds.y + Math.floor((action.toY + 0.5) * bounds.height / height),
+        } : {}), windowBounds,
         ...(target.image.target ? { target: target.image.target } : {}),
         x: bounds.x + Math.floor((action.x + 0.5) * bounds.width / width),
         y: bounds.y + Math.floor((action.y + 0.5) * bounds.height / height),
       };
     }
+    if (consumeFrame && (action.kind === 'key' || action.kind === 'type')) {
+      const target = this.targets.get(context.actor)?.image.target;
+      if (target) nativeAction = { ...action, target };
+    }
+    if (consumeFrame || action.kind === 'activate') this.targets.delete(context.actor);
     const frame = await this.worker.invoke('input', { ...args, action: nativeAction }, context.signal);
     const { outcome, capture } = frame.value as { outcome: unknown; capture?: unknown };
     const result = desktopInputOutcome.parse(outcome);

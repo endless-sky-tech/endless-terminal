@@ -9,7 +9,7 @@ interface PackageJson {
   files?: string[];
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
-  build?: { directories?: { app?: string } };
+  build?: { directories?: { app?: string }; asarUnpack?: string[] };
 }
 
 const read = (path: string): PackageJson => JSON.parse(readFileSync(path, 'utf-8')) as PackageJson;
@@ -38,6 +38,11 @@ describe('CLI / SVR 包拆分', () => {
     );
     // electron-builder 两包结构要求 app 侧 package.json 不含 build 字段。
     expect(svr.build).toBeUndefined();
+  });
+
+  it('Cua Driver 由 Terminal 引入，桌面打包解出 SDK 和原生运行库', () => {
+    expect(svr.dependencies?.['@trycua/cua-driver']).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(cli.build?.asarUnpack).toEqual(expect.arrayContaining(['node_modules/@trycua/**/*', 'node_modules/@ubjs/**/*']));
   });
 
   it('cloud 包保持轻量（无原生模块），入口与 svr/cli 版本锁步', () => {

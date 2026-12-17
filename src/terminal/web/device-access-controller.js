@@ -6,6 +6,7 @@ export function createDeviceAccessController({ rpc, root = document }) {
   let targets = [];
   let busy = false, generation = 0, invitation, view = 'invite', timer;
   const errors = {
+    NO_HID: '请先在档案中绑定采集源和具有唯一序列号的键鼠接口。',
     NO_SERIAL_ID: '调试写入需要档案中可唯一识别的串口序列号。',
     NO_TARGET: '请先保存含串口或采集源的调试档案。',
     DIRECT_DISABLED: '请先启动私网直连服务。',
@@ -103,14 +104,23 @@ export function createDeviceAccessController({ rpc, root = document }) {
     if (scope && scope !== 'legacy') {
       const target = targets.find(item => item.id === $('access-target').value);
       const minutes = Number($('access-minutes').value);
-      if (!target || !Number.isInteger(minutes) || minutes < 1 || minutes > 43200) throw new Error('INVALID_ARGUMENT');
+      const host = scope.startsWith('desktop');
+      if ((!host && !target) || !Number.isInteger(minutes) || minutes < 1 || minutes > 43200) throw new Error('INVALID_ARGUMENT');
       if (scope === 'debug' && !target.serial?.serialNumber) throw new Error('NO_SERIAL_ID');
       const actions = [];
-      if (target.serial?.port) actions.push(scope === 'debug' ? 'serial.write' : 'serial.read');
-      if (target.video?.deviceId) actions.push('video.capture');
+      if (host) actions.push(scope);
+      else if (scope === 'kvm' || scope === 'video') {
+        if (!target.video?.deviceId || (scope === 'kvm' && (!target.hid?.keyboard?.serialNumber || !target.hid?.mouse?.serialNumber)))
+          throw new Error('NO_HID');
+        actions.push('video.capture', 'video.stream');
+        if (scope === 'kvm') actions.push('hid.control');
+      } else {
+        if (target.serial?.port) actions.push(scope === 'debug' ? 'serial.write' : 'serial.read');
+        if (target.video?.deviceId) actions.push('video.capture');
+      }
       params.direct = $('access-direct').checked;
       params.mode = 'session';
-      params.policy = { targetId: target.id, durationMs: minutes * 60000, actions };
+      params.policy = { targetId: host ? undefined : target.id, durationMs: minutes * 60000, actions };
     }
     invitation = await rpc.call('access.invite.create', params);
     setText($('access-copy'), () => t('复制给 Agent'));
@@ -121,7 +131,9 @@ export function createDeviceAccessController({ rpc, root = document }) {
     $('access-restricted').hidden = !restricted;
     modal.querySelector('.access-choices').hidden = restricted;
     for (const hint of modal.querySelectorAll('#device-access-invite-panel > .settings-hint')) hint.hidden = restricted;
-    if (restricted) void action(async () => {
+    const host = $('access-scope').value.startsWith('desktop');
+    $('access-target').parentElement.hidden = host;
+    if (restricted && !host) void action(async () => {
       targets = []; $('access-target').replaceChildren();
       const result = await rpc.call('config.targets.list');
       targets = result.targets.filter(item => item.serial?.port || item.video?.deviceId);

@@ -1,3 +1,4 @@
+import { computerMethods } from './computer.js';
 import { z } from 'zod';
 import { powerTarget, powerStatus, relayState } from './power.js';
 import { executionOptions, hostExecution, jobSchema } from './jobs.js';
@@ -206,6 +207,7 @@ const mousePointParams = {
 const videoDeviceParam = deviceIdSchema.optional();
 
 export const deviceMethods: readonly DeviceMethodSpec[] = [
+  ...computerMethods,
   { name: 'config.files.get', params: emptyParams, result: z.object({ files: filePolicySchema }).strict() },
   { name: 'config.files.set', params: z.object({ files: filePolicySchema }).strict(), result: z.object({ files: filePolicySchema }).strict(), resource: () => 'config:file' },
   { name: 'host.file.open', params: fileInputSchema, result: fileOpenedSchema },
@@ -225,7 +227,7 @@ export const deviceMethods: readonly DeviceMethodSpec[] = [
   { name: 'media.session.close', params: z.object({ sessionId: sessionIdSchema }).strict(), result: z.object({ closed: z.literal(true) }).strict() },
   { name: 'bench.control', params: z.object({ targetId: z.uuid(),
       action: z.enum(['status', 'claim', 'release', 'takeover']), durationMs: z.number().int().min(1000).max(900000).optional() }).strict(),
-    result: z.object({ resources: z.array(z.object({ kind: z.enum(['serial', 'power']), owner: z.string().optional(),
+    result: z.object({ resources: z.array(z.object({ kind: z.enum(['serial', 'power', 'hid']), owner: z.string().optional(),
       expiresAt: z.number().int().positive().optional(), mine: z.boolean() }).strict()) }).strict() },
   { name: 'config.targets.list', params: emptyParams, result: z.object({ targets: z.array(targetSchema).max(100) }).strict() },
   { name: 'config.targets.save', params: z.object({ target: targetSchema }).strict(), result: z.object({ target: targetSchema }).strict(), resource: () => 'config:file' },

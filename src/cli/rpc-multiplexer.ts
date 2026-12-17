@@ -54,7 +54,7 @@ export async function startRpcMultiplexer(upstream: DeviceClient) {
       }
       requests.set(id, upstreamId);
       void upstream.call<Record<string, unknown>>(request.method, params, request.deadlineMs ?? 30000, { id: upstreamId, traceId: request.traceId, idempotencyKey: request.idempotencyKey }).then(result => {
-        if (typeof result?.streamId === 'string' && (request.method.startsWith('desktop.') || /(?:open|attach|join|start)$/.test(request.method))) {
+        if (typeof result?.streamId === 'string' && (request.method.startsWith('desktop.') || request.method.startsWith('computer.') || /(?:open|attach|join|start)$/.test(request.method))) {
           if (socket.readyState !== WebSocket.OPEN) { void upstream.call('stream.close', { streamId: result.streamId }).catch(() => {}); return; }
           if (/^(host|ssh|telnet)\.shell\.(open|attach)$/.test(request.method)) shells.add(result.streamId);
           attach(result.streamId);

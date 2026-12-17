@@ -1,3 +1,4 @@
+import { computerParams, type ComputerOperation } from '../common/device/computer.js';
 export interface CommandSpec {
   command: string;
   /** canonical RPC 方法名；CLI 不再维护旧 action 别名。 */
@@ -9,6 +10,16 @@ export interface CommandSpec {
 }
 
 const point = ['x', 'y', 'width', 'height', 'sourceX', 'sourceY', 'sourceWidth', 'sourceHeight', 'absoluteWidth', 'absoluteHeight', 'tolerance'];
+
+const computerDescriptions: Record<ComputerOperation, string> = {
+  list: '列出获准操作的宿主机和被测设备、接口状态及控制权',
+  capture: '截取 Windows 窗口或指定档案的 HDMI 画面',
+  snapshot: '提取窗口控件或 HDMI 文字、模板，返回短期引用',
+  batch: '按顺序等待或点击指定文字，未匹配时停止',
+  wait: '等待文字、模板或被测设备画面变化，返回 matched',
+  click: '按最新截图坐标、快照引用或唯一文字点击', move: '移动到截图中的位置', drag: '在截图中拖动',
+  scroll: '在截图中的指定位置滚动', key: '发送按键或组合键', type: '输入文本，被测设备使用美式键盘 ASCII',
+};
 
 const entries: Array<[string, string, string, string[], CommandSpec['session']]> = [
   ...(['host', 'ssh'] as const).flatMap(kind => (['put', 'get'] as const).map(mode => [
@@ -62,6 +73,9 @@ const entries: Array<[string, string, string, string[], CommandSpec['session']]>
   ['hid mouse click-at', 'hid.mouse.clickAt', '移动到绝对坐标再点击', [...point, 'button', 'clicks', 'moveSettleMs', 'clickDelayMs'], undefined],
   ['hid calibration status', 'hid.calibration.get', '读取 HID 鼠标校准状态', [], undefined],
   ['hid calibration run', 'hid.calibration.run', '运行 HID 鼠标绝对坐标校准', ['videoDeviceId', 'width', 'height', 'settleMs'], undefined],
+  ...(Object.keys(computerParams) as ComputerOperation[]).map(op => [
+    `computer ${op}`, `computer.${op}`, computerDescriptions[op], Object.keys(computerParams[op].shape), undefined,
+  ] as [string, string, string, string[], undefined]),
   ['desktop windows', 'desktop.windows', '列出 Windows 顶层窗口，可按进程过滤', ['process', 'limit'], undefined],
   ['desktop capture', 'desktop.capture', '按句柄截取 Windows 窗口', ['windowId', 'scope', 'region', 'maxEdge', 'format', 'quality'], undefined],
   ['desktop inspect', 'desktop.inspect', '读取 Windows 窗口及其控件', ['windowId', 'limit'], undefined],
@@ -196,21 +210,31 @@ export const paramSpecs: Record<string, ParamSpec> = {
   resizeHeight: num('<像素>', '缩放后的高度'),
   format: text('<格式>', '图片格式', ['jpg', 'png']),
   quality: num('<质量>', '图像质量'),
+  steps: json('<JSON>', '按顺序执行 1 至 8 个 {op,text}，op 为 wait 或 click'),
+  ref: text('<引用>', '最近一次快照中的可点击元素引用，30 秒内有效'),
+  template: text('<名称.png>', 'Terminal 本地模板目录内的 PNG 文件名'),
+  engine: text('<uia|cua|maa>', 'Windows 优先 cua，初始化失败时选 uia。可显式指定引擎，被测设备使用 maa', ['uia','cua','maa']),
   windowId: text('<窗口编号>', 'desktop windows 或截图返回的窗口编号'),
   process: text('<进程名>', '按进程名过滤，可带 .exe 后缀'),
+  frameId: text('<帧编号>', '本客户端最近 30 秒内取得的 frameId，使用坐标或宿主机键盘时必填'),
+  toX: num('<像素>', '拖动终点横坐标'), toY: num('<像素>', '拖动终点纵坐标'),
   captureId: text('<截图编号>', '本客户端最新截图的 captureId'),
   ticks: num('<格数>', '滚动格数（-20 至 20，不能为 0），负数向下'),
   afterCapture: flag('操作后截取同一目标窗口，并把图片保存到操作机'),
   scope: text('<window|desktop>', '截图范围，默认前台窗口', ['window', 'desktop']),
   maxEdge: num('<像素>', '截图最长边像素上限（64–3840），默认 1280'),
   limit: num('<个数>', '最多读取的控件数（1–150），默认 60'),
-  action: json('<JSON>', 'click、scroll、type、key 或 invoke 动作，也可用坐标选项点击和滚动'),
+  action: json('<JSON>', 'focus、activate（点击标题栏）、move、drag、click、scroll、type、key 或 invoke 动作，也可用坐标选项点击和滚动'),
   waitFor: json('<JSON>', '按 automationId 等待 name、value 或 enabled 等于指定值'),
   fps: num('<帧率>', '采集帧率'),
 };
 
 /** 同名参数可按命令显示具体含义和取值范围。 */
 export function paramSpec(command: string, name: string): ParamSpec {
+  if (command.startsWith('computer ') && name === 'target') return text('<host|档案编号>', '必须显式选择宿主机或被测设备');
+  if (command.startsWith('computer ') && name === 'afterCapture') return flag('输入后取得同一目标的新画面');
+  if (['computer click', 'computer wait'].includes(command) && name === 'text')
+    return text('<文字>', '匹配完整文字，忽略大小写及空白');
   if (command === 'desktop capture' && name === 'region') return json('<JSON>', '相对于截图范围左上角裁剪，例如 \'{"x":0,"y":0,"width":640,"height":480}\'');
   if (command === 'desktop capture' && name === 'quality') return num('<质量>', 'JPEG 质量（30–95），默认 82');
   if (command === 'desktop windows' && name === 'limit') return num('<个数>', '最多返回的窗口数（1–150），默认 60');

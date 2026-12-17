@@ -48,7 +48,7 @@ export const desktopInspectParams = z.object({
   limit: z.number().int().min(1).max(150).optional(),
 }).strict();
 export const desktopInspectResult = z.object({
-  windowId, title: z.string(), bounds, truncated: z.boolean(),
+  windowId, target: windowTarget.optional(), title: z.string(), bounds, truncated: z.boolean(),
   elements: z.array(z.object({
     automationId: z.string(), name: z.string(), role: z.string(), depth: z.number().int().min(0),
     enabled: z.boolean(), invokable: z.boolean(),
@@ -59,6 +59,11 @@ const capturePoint = { captureId: z.uuid(), x: dimension.min(0), y: dimension.mi
 export const desktopInputParams = z.object({
   windowId,
   action: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('focus') }).strict(),
+    z.object({ kind: z.literal('activate'), ...capturePoint }).strict(),
+    z.object({ kind: z.literal('move'), ...capturePoint }).strict(),
+    z.object({ kind: z.literal('drag'), ...capturePoint, toX: dimension.min(0), toY: dimension.min(0),
+      button: z.enum(['left', 'right', 'middle']).optional() }).strict(),
     z.object({ kind: z.literal('click'), ...capturePoint,
       button: z.enum(['left', 'right', 'middle']).optional() }).strict(),
     z.object({ kind: z.literal('scroll'), ...capturePoint,
@@ -73,7 +78,7 @@ export const desktopInputParams = z.object({
   afterCapture: z.boolean().optional(),
 }).strict();
 export const desktopInputOutcome = z.object({
-  applied: z.literal(true), applyMs: timing,
+  applied: z.literal(true), applyMs: timing, effect: z.enum(['confirmed', 'unverified']).optional(),
   confirmation: z.object({ matched: z.boolean(), elapsedMs: timing, actual: propertyValue.optional() }).strict().optional(),
   captureError: z.object({ code: z.string(), message: z.string() }).strict().optional(),
 }).strict();

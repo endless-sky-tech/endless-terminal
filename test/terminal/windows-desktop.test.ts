@@ -50,6 +50,20 @@ describe('Windows 桌面 RPC', () => {
     expect(gateway.getStream(frame.streamId)).toBeUndefined();
   });
 
+  it('按目标拖动转换两个端点，并拒绝跨客户端和已使用的帧', async () => {
+    const { gateway } = harness;
+    const frame = desktopCaptureResult.parse(await gateway.invoke('computer.capture', { target: 'host' }, actor));
+    const args = { target: 'host', frameId: frame.capture.captureId, x: 10, y: 5, toX: 90, toY: 35 };
+    await expect(gateway.invoke('computer.drag', args, other)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(gateway.invoke('computer.drag', { ...args, toX: 256 }, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await gateway.invoke('computer.drag', args, actor);
+    expect(worker.invoke).toHaveBeenLastCalledWith('input', expect.objectContaining({
+      windowId: '12044', action: { kind: 'drag', button: undefined, windowBounds, x: 21, y: 51, toX: 181, toY: 111 },
+    }), expect.any(AbortSignal));
+    await expect(gateway.invoke('computer.drag', args, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(gateway.invoke('computer.key', { target: 'host', key: 'Enter' }, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
   it('关闭宿主机能力会撤销图片流并阻止后续输入', async () => {
     const { gateway, config } = harness;
     const frame = desktopCaptureResult.parse(await gateway.invoke('desktop.capture', {}, actor));

@@ -23,6 +23,10 @@ description: 通过 endlesst-cli 控制 Endless Terminal 的 Windows 宿主机�
 
 使用前用 `schema bench` 检查当前版本是否支持。先取得授权并核对 `device status`、`profile list` 和 `bench status`。优先用已有只读授权采集，现场管理命令 `access` 由现场人员使用。限权写操作经同意后先 `bench claim`，结束后 `bench release`。连接中断先核对结果，不能自动重发写入、刷写或断电操作。用 `bench capture` 保留私有样本，复测时用 `--input` 传入上一份采集文件。按[命令说明](references/commands.md)核对日志缺口和画面，未经授权不共享原始文件。
 
+## Windows 与外接 KVM
+
+先核对 `schema computer`、`device status` 和 `computer list`。宿主机用 `--target host`，被测设备用获准的档案 UUID。板卡输入先申请控制权，结束后释放。坐标输入先截图并用最新的 `frameId`。Windows 后台操作优先用 Cua Driver，省略引擎时若初始化失败会选择 UIA。必须使用 Cua 时显式传 `--engine cua`。按控件或文字点击先 `computer snapshot`，再用 `--ref` 或唯一的 `--text`。用 `computer wait --text` 或回帧核对结果。画面缺失、授权或端口变化时停止写入，禁止自动切换目标或回退到全局 HID。按[操作示例](references/commands.md)区分输入回执和实际结果。
+
 ## 设备寻址
 
 每台 Terminal 由持久 deviceId 标识，默认使用 Cloud 协商连接。现场另行签发的私网直连邀请绑定证书，不自动回落到 Cloud。用户可以使用已保存的设备名称或默认设备，不要求手抄内部 ID。

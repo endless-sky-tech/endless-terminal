@@ -1,3 +1,5 @@
+import { ComputerService } from './computer-service.js';
+import type { ComputerInput, ComputerOperation } from '../../common/device/computer.js';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -66,7 +68,7 @@ export interface ServerIdentity {
   authRequired: () => boolean;
 }
 
-interface InvocationContext {
+export interface InvocationContext {
   ownsStream?: (id: string) => boolean;
   grant?: GrantContext;
   target?: Awaited<ReturnType<typeof authorizeAction>>;
@@ -92,6 +94,7 @@ interface IdempotencyEntry {
  * CLI、Web UI 和 cloud relay 共用同一套方法与语义。
  */
 export class RpcGateway {
+  readonly computer = new ComputerService(this);
   readonly control = new BenchControl();
   readonly reliable = new ReliableStreams();
   readonly network = new NetworkService(this.reliable);
@@ -232,6 +235,7 @@ export class RpcGateway {
   releaseStreamsForOwner(actor: string): void { this.reliable.closeMatching(stream => stream.owner === actor); this.broker.releaseStreamsForOwner(actor); }
 
   async releaseSessionsForOwner(actor: string): Promise<void> {
+    this.computer.release(actor);
     this.windowsDesktop?.release(actor);
     this.broker.releaseSharedParticipantsForOwner(actor);
     this.broker.releaseVideoParticipantsForOwner(actor);
@@ -248,6 +252,7 @@ export class RpcGateway {
 
   /** 秘钥轮换后使远程持有的 session 失效（本机回环会话保留），返回被关闭的 sessionId。 */
   async invalidateRemoteSessions(): Promise<string[]> {
+    this.computer.invalidate();
     this.windowsDesktop?.releaseRemote();
     this.jobs.closeMatching(job => !job.local);
     this.reliable.closeMatching(stream => !stream.local);
@@ -260,6 +265,7 @@ export class RpcGateway {
   }
 
   close(): void {
+    this.computer.invalidate();
     this.windowsDesktop?.close();
     this.jobs.closeMatching(() => true);
     this.reliable.closeMatching(() => true);
@@ -384,6 +390,13 @@ export class RpcGateway {
 
   private async dispatch(spec: DeviceMethodSpec, params: Record<string, unknown>, context: InvocationContext): Promise<unknown> {
     const input = params;
+    if (spec.name.startsWith('computer.'))
+      return this.computer.invoke(spec.name.slice(9) as ComputerOperation, params as ComputerInput, context);
+    if (/^hid\.(keyboard\.|mouse\.|calibration\.run)/.test(spec.name)) {
+      const config = await this.configStore.readHidConfig();
+      const device = spec.name.startsWith('hid.keyboard.') ? config.keyboard : config.mouse;
+      if (device.port) this.control.checkHid(device.port, context.isLocal ? 'local' : context.actor);
+    }
     switch (spec.name) {
       case 'desktop.windows': return this.windowsDesktop!.windows(input as DesktopWindowsParams, context);
       case 'desktop.capture': return this.windowsDesktop!.capture(input as DesktopCaptureParams, context);
@@ -693,6 +706,8 @@ export class RpcGateway {
         this.reliable.closeMatching(stream => !result.permissions[stream.capability]);
         this.jobs.closeMatching(job => !result.permissions[job.view.kind]);
         this.media.permissions(result.permissions);
+        if (!result.permissions.video) this.broker.releaseVideoParticipantsForOwner();
+        if (!result.permissions.video || !result.permissions.hid || !result.permissions.host) this.computer.invalidate();
         if (!result.permissions.host) this.windowsDesktop?.close();
         await this.media.drained();
         this.sessionsChanged();
@@ -724,10 +739,15 @@ export class RpcGateway {
         if (manager.getStreamStatus(deviceId).sessionId !== input.expectedSessionId) throw new DeviceError('SESSION_NOT_FOUND', 'Video session has ended.', 404);
       } else await manager.ensureStream(deviceId, {
         ...(input.width !== undefined ? { width: Number(input.width), height: Number(input.height) } : {}),
-      });
+      }, Boolean(context.grant?.policy));
       manager.setSessionOwner(deviceId, context.actor);
       const stream = this.broker.openVideoStream(deviceId, context.actor, creditValue(input.credits));
       this.broker.setStreamDetach(stream.streamId, manager.addStreamFrameListener(deviceId, frame => {
+        // 普通预览在重连时可按名称恢复。限权订阅不得跟随到另一采集卡。
+        if (context.grant?.policy && manager.getStreamStatus(deviceId).currentDeviceId !== deviceId) {
+          this.broker.releaseStream(stream.streamId, false);
+          return;
+        }
         this.broker.deliverVideoFrame(stream.streamId, frame, new Date().toISOString());
       }));
       this.broker.replaceDetachedVideoParticipants(stream.streamId);
@@ -748,7 +768,14 @@ export class RpcGateway {
     if ((method === 'video.capture' || method === 'video.stream.start' || (method === 'stream.open' && params.kind === 'video')) &&
         typeof params.deviceId === 'string' && this.media.busy(params.deviceId)) throw new DeviceError('RESOURCE_BUSY', 'Video device has an active media session');
     let capability: keyof CapabilityPermissions | undefined;
-    if (method.startsWith('ssh.')) capability = 'ssh';
+    if (method.startsWith('computer.') && method !== 'computer.list') {
+      if (params.target === 'host') capability = 'host';
+      else {
+        capability = 'video';
+        if (method !== 'computer.capture' && method !== 'computer.snapshot' && method !== 'computer.wait') await this.requirePermission('hid.input', {});
+      }
+    }
+    else if (method.startsWith('ssh.')) capability = 'ssh';
     else if (method.startsWith('power.')) capability = 'power';
     else if (method.startsWith('matter.')) capability = 'matter';
     else if (method.startsWith('telnet.')) capability = 'network';
