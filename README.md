@@ -101,6 +101,7 @@ node dist/cli/index.js schema serial read
 ## Development and testing
 
 - Run `npm run protocol:check` to validate the protocol. After changing a contract, regenerate the schema with `npm run protocol:export`.
+- After building, run `npm run test:regression` for browser, collaboration and latency checks, and `npm run test:soak` for continuous capture and reconnection. See the [regression guide](docs/测试/回归验证.md) for Chromium setup and test budgets.
 - Run `npm test` for unit and integration tests. On Linux, set `ENDLESST_TEST_TURNSERVER` to the path of coturn’s `turnserver` executable to include live TURN tests.
 - Use `npm run build:cli:executable` for a standalone Linux x64 (glibc) or Windows x64 CLI. Use `npm run app:pack` for an unpacked desktop app. On Windows, `npm run app:windows` builds the installer and portable application. Both use the existing desktop profile. The standalone CLI also reuses its installed profile.
 - Use Windows to test application window controls and DirectShow capture. The Linux desktop app is in preview. The embedded C++ implementation, cross-compilation SDKs, and system images are outside this repository.

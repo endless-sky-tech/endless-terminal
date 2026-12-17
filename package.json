@@ -67,6 +67,10 @@
     "test:platform": "vitest run test/platform",
     "test:common": "vitest run test/common",
     "test:integration": "vitest run test/integration",
+    "test:regression": "vitest run --config test/regression/vitest.config.ts journeys performance",
+    "test:e2e": "vitest run --config test/regression/vitest.config.ts journeys",
+    "test:perf": "vitest run --config test/regression/vitest.config.ts performance",
+    "test:soak": "vitest run --config test/regression/vitest.config.ts soak",
     "test:self-hosted": "python scripts/test_self_hosted.py",
     "app:windows": "npm run build:svr && electron-builder --win nsis portable --x64 --config.extraMetadata.endlesstDistribution=windows --publish never"
   },

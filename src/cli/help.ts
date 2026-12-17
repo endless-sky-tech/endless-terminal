@@ -63,6 +63,14 @@ const managed = (): CommandDoc[] => [
     f('--id', '<UUID>', '调试档案 ID', true), f('--input', '<文件>', '基线采集文件')]),
   doc('bench capture', '采集串口与画面到私有目录，可从前次游标续读', [
     f('--id', '<UUID>', '调试档案 ID', true), f('--output', '<目录>', '本地存放目录', true), f('--input', '<文件>', '上次采集文件')]),
+  doc('bench check', '从上次游标只读复测，按串口新输出判定，通过时退出码为 0', [
+    f('--device', '<名称或 ID>', '明确指定已配对设备', true), f('--id', '<UUID>', '调试档案 ID', true),
+    f('--input', '<文件>', '上次采集文件', true), f('--output', '<目录>', '私有复测目录', true),
+    f('--expect', '<原文>', '必须出现的成功标记，按字面匹配', true),
+    f('--pattern', '<原文>', '不能出现的故障标记，按字面匹配', true),
+    f('--require-frame', '', '缺少本次视频帧时不通过，不判定画面内容'),
+    f('--notify-port', '<端口>', '异常时向本机 127.0.0.1 的 /regression 发送脱敏通知')],
+    [], ['只采一次。未通过或证据不足退出 1。检查 status、reason 和 notification，原始样本仅保留在输出目录。']),
   doc('bench compare', '对照同一板卡的两次采集，输出脱敏摘要', [
     f('--input', '<文件>', '基线采集文件', true), f('--to', '<文件>', '复测采集文件', true), f('--pattern', '<文本>', '故障特征原文')]),
   doc('bench prune', '按天数和总容量清理本地采集记录，默认只预览', [
@@ -306,7 +314,7 @@ export function commandOptions(item: CommandDoc): FlagDoc[] {
   const command = item.command;
   const spec = commands.find(entry => entry.command === command);
   const deviceAction = Boolean(spec) || command === 'serial watch';
-  const hasTarget = ['bench capture', 'bench claim', 'bench status', 'bench release', 'bench view'].includes(command) || deviceAction || command === 'device status' || command === 'device audit';
+  const hasTarget = ['bench capture', 'bench check', 'bench claim', 'bench status', 'bench release', 'bench view'].includes(command) || deviceAction || command === 'device status' || command === 'device audit';
   const mode = outputMode(command);
   const common = commonFlags.filter(({ flag }) => {
     if (flag === '--json') return mode === 'json' || mode === 'ndjson';

@@ -1,0 +1,65 @@
+name: Terminal regression
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: 持续测试秒数（5 至 3600）
+        type: number
+        default: 60
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    env:
+      ENDLESST_NO_UPDATE_CHECK: '1'
+      ENDLESS_TERMINAL_AUTO_REGISTER: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium --only-shell
+      - run: sudo apt-get install -y fonts-noto-core fonts-dejavu-core
+      - name: 界面、协作、通知和性能
+        run: npm run test:regression
+      - name: 持续采集和断线续读
+        env:
+          ENDLESST_SOAK_SECONDS: ${{ github.event_name == 'schedule' && '1800' || github.event.inputs.soak_seconds || '10' }}
+        run: |
+          if ! [[ "$ENDLESST_SOAK_SECONDS" =~ ^[0-9]{1,4}$ ]] || (( 10#$ENDLESST_SOAK_SECONDS > 3600 )); then
+            exit 2
+          fi
+          npm run test:soak
+      - name: 保存模拟截图和指标
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            output/regression/observe.png
+            output/regression/comparison.png
+            output/regression/performance.json
+            output/regression/soak.json
+            output/regression/soak-progress.json
+      - name: 标记回归异常
+        if: failure()
+        run: echo "::error title=Terminal 回归失败::请检查失败步骤和本次运行的模拟截图及指标。"

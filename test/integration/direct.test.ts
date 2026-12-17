@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID, X509Certificate } from 'node:crypto';
-import { createServer } from 'node:net';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { startTestBench, target } from '../helpers/direct-bench.js';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { SerialPortMock } from 'serialport';
@@ -14,38 +14,13 @@ import { openDirect } from '../../src/cli/direct.js';
 import { resolveClient, writeServers } from '../../src/cli/servers.js';
 import { decodeInvitation, directUrlSchema } from '../../src/common/device-access.js';
 
-vi.mock('serialport', async importOriginal => {
-  const original = await importOriginal<typeof import('serialport')>();
-  return { ...original, SerialPort: original.SerialPortMock };
-});
 let dir: string, server: RunningServer, admin: DeviceClient;
 const clients: DeviceClient[] = [];
-const target = { id: randomUUID(), name: 'fixture', boardId: 'A', firmware: 'v1',
-  serial: { port: '/dev/mockA', baudRate: 115200, serialNumber: '1' }, video: { deviceId: 'camera-A' } };
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'terminal-direct-'));
   vi.stubEnv('ENDLESS_TERMINAL_CLIENT_CONFIG', join(dir, 'client.json'));
-  const listener = createServer();
-  await new Promise<void>(resolve => listener.listen(0, '127.0.0.1', resolve));
-  const port = (listener.address() as { port: number }).port;
-  await new Promise<void>(resolve => listener.close(() => resolve()));
-  const cert = join(dir, 'cert.pem'), key = join(dir, 'key.pem');
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
-    '-nodes', '-days', '1', '-subj', '/CN=Terminal', '-addext', 'subjectAltName=IP:127.0.0.1', '-out', cert, '-keyout', key], { stdio: 'ignore' });
-  server = await startServer({ offline: true, direct: { url: 'https://127.0.0.1:' + port, cert, key }, configDir: dir, capturesDir: dir });
-  admin = new DeviceClient(server.address);
+  ({ server, admin } = await startTestBench(dir));
   clients.push(admin);
-  SerialPortMock.binding.reset();
-  SerialPortMock.binding.createPort('/dev/mockA', { record: true });
-  SerialPortMock.binding.createPort('/dev/mockB');
-  await admin.call('config.targets.save', { target });
-  await admin.call('session.open', { port: '/dev/mockA', baudRate: 115200 });
-  await admin.call('session.open', { port: '/dev/mockB', baudRate: 115200 });
-  const filePath = join(dir, 'capture.jpg');
-  await writeFile(filePath, 'frame');
-  vi.spyOn(server.videoManager, 'captureFrame').mockResolvedValue({
-    filePath, captureId: randomUUID(), deviceId: 'camera-A', mimeType: 'image/jpeg', bytes: 5,
-  } as never);
 });
 afterEach(async () => {
   await Promise.all(clients.splice(0).map(client => client.dispose()));

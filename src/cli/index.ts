@@ -22,6 +22,7 @@ const wechatFlags: ParseArgsOptionsConfig = {
   'local-webhook-port': { type: 'string' },
 };
 const globals: ParseArgsOptionsConfig = {
+  'notify-port': { type: 'string' }, 'require-frame': { type: 'boolean' },
   days: { type: 'string' }, 'max-mib': { type: 'string' }, apply: { type: 'boolean' },
   name: { type: 'string' },
   help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'V' },
@@ -178,6 +179,13 @@ async function main(): Promise<void> {
       throw new CliError('INVALID_ARGUMENT', '需要 ' + flag.flag, 2);
   }
   if (command.startsWith('bench ')) {
+    if (command === 'bench check') {
+      const { checkBench } = await import('./bench-check.js');
+      const result = await checkBench(values);
+      print(result);
+      if (result.status !== 'passed') process.exitCode = 1;
+      return;
+    }
     const { readRun, compareRuns, collectRun, saveRun, pruneRuns } = await import('./bench.js');
     if (command === 'bench compare') {
       print(compareRuns(await readRun(String(values.input)), await readRun(String(values.to)), values.pattern as string | undefined)); return;

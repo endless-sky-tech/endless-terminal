@@ -100,6 +100,7 @@ node dist/cli/index.js schema serial read
 ## 开发与测试
 
 - `npm run protocol:check` 检查协议，修改契约后运行 `npm run protocol:export`。
+- 构建后运行 `npm run test:regression` 验证界面、多人协作与性能，`npm run test:soak` 持续检查采集和重连。首次需安装 Chromium，见[回归验证指南](docs/测试/回归验证.md)。
 - `npm test` 运行单元和集成测试。Linux 上可通过 `ENDLESST_TEST_TURNSERVER` 指定 coturn 的 `turnserver` 路径，启用真实 TURN 用例。
 - `npm run build:cli:executable` 构建 Linux glibc x64 或 Windows x64 的独立 CLI。桌面目录包使用 `npm run app:pack`。Windows 上用 `npm run app:windows` 生成安装版和便携版，二者沿用桌面发行版配置。独立 CLI 也沿用原发行目录。
 - Windows 窗口控制和 DirectShow 采集需在对应系统上验证。Linux 桌面版处于预览阶段。嵌入式 C++ 实现、交叉编译 SDK 和系统镜像不在此仓库中。

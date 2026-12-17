@@ -8,6 +8,7 @@
 
 - `bench status --device bench --id <档案UUID>` 查看控制者。限权客户端写入前用 `bench claim`，结束用 `bench release`，同样指定设备和档案。
 - `bench capture --device bench --id <档案UUID> --output <私有目录>` 采集，附加 `--input <上次文件>` 续读。同一设备、档案、板卡和外设才能对比。
+- `bench check --device bench --id <档案UUID> --input <上次文件> --output <私有目录> --expect <成功原文> --pattern <故障原文>` 从上次游标只读复测一次。成功标记出现、未见故障且证据连续才通过。可加 `--require-frame` 要求有帧，仍需另行复核图像。异常时可选 `--notify-port <端口>` 仅发送脱敏结果到本机 /regression。见[回归验证](https://github.com/endless-sky-tech/endless-terminal/blob/master/docs/测试/回归验证.md)。
 - `bench compare --input <基线文件> --to <复测文件> --pattern <故障原文>` 输出脱敏摘要。日志特征未重现仍需确认画面。用 `bench view --device bench --id <档案UUID> --input <基线文件>` 在本机浏览器复核当前状态。
 - `bench prune --output <私有目录> --days 7 --max-mib 500` 先预览。经确认后加 `--apply` 才执行删除。
 

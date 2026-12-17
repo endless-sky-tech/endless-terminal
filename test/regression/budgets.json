@@ -1,0 +1,7 @@
+{
+  "coldStatusMs": 1500,
+  "warmHealthMs": 15,
+  "reconnectMs": 100,
+  "captureMs": 80,
+  "peakRssGrowthMiB": 160
+}
