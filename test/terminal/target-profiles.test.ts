@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AppConfigStore } from '../../src/terminal/config/store.js';
 import { createGatewayHarness, type GatewayHarness } from '../helpers/gateway-harness.js';
@@ -12,6 +12,21 @@ describe('调试档案统一 RPC', () => {
   const profile = (name = '开发板') => ({ id: randomUUID(), name, serial: { port: 'COM3', baudRate: 115200, serialNumber: 'fixture-board' },
     ssh: { host: '192.0.2.1', port: 22, username: 'root', hostKeySha256: '', authMode: 'password' as const }, telnet: { host: '192.0.2.2', port: 2323 }, commandIds: ['status'] });
   const call = (method: string, params = {}) => h.gateway.invoke(method, params, { actor: 'local:test' });
+  it('重复读取时仍校验最新档案和数量上限', async () => {
+    const file = join(h.dir, 'profiles.json');
+    const store = new AppConfigStore(file);
+    const targets = Array.from({ length: 100 }, (_, i) => profile(`设备 ${i}`));
+    await writeFile(file, JSON.stringify({ targets }));
+    expect((await store.read()).targets).toEqual(targets);
+    await writeFile(file, JSON.stringify({ targets: [...targets, profile()] }));
+    await expect(store.read()).rejects.toMatchObject({ issues: [{ code: 'too_big' }] });
+    await writeFile(file, JSON.stringify({ targets: [{ ...targets[0], name: '' }] }));
+    await expect(store.read()).rejects.toMatchObject({ issues: expect.arrayContaining([
+      expect.objectContaining({ path: [0, 'name'] }),
+    ]) });
+    await writeFile(file, JSON.stringify({ targets: [] }));
+    expect((await store.read()).targets).toEqual([]);
+  });
   it('保存、更新、重启读取、删除，并保留权限与全局操作', async () => {
     const target = profile(); await h.config.writeCommands([{ id: 'status', name: '检查' }]);
     await expect(call('config.targets.save', { target })).resolves.toEqual({ target });

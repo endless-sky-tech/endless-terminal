@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { launchBrowser } from './browser.js';
 import { expect, it, onTestFinished } from 'vitest';
 import { readRun } from '../../src/cli/bench.js';
 import { startBenchView } from '../../src/cli/bench-view.js';
@@ -11,7 +11,7 @@ import { verifyScreenshot } from './visual.js';
 
 it('界面签发限权邀请，CLI 配对和复测，浏览器查看基线后撤销访问', async () => {
   const { server, admin, cli, dir, feed, pair, setFrame } = await lab();
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: 'en-US', timezoneId: 'UTC' });
   page.setDefaultTimeout(6000);

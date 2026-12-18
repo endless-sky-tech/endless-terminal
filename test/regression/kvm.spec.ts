@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
 import { stats } from './measure.js';
-import { chromium } from 'playwright';
+import { launchBrowser } from './browser.js';
 import { SerialPortMock } from 'serialport';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { target } from '../helpers/direct-bench.js';
@@ -13,7 +13,7 @@ import { lab, output } from './lab.js';
 it('板卡授权通过直连 CLI 选启动项、点击设置、持续读串口，三轮输入均有回帧', async () => {
   const ns = process.env.ENDLESST_TEST_LAN_PID;
   const { cli, pair, dir, server, admin, setFrame, feed, mock } = await lab(ns);
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const hid = { port: '/dev/mockHID', baudRate: 9600, serialNumber: '3' };

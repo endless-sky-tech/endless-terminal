@@ -130,6 +130,9 @@ const DEFAULT_CONFIG: AppConfig = {
   permissions: { ...DEFAULT_PERMISSIONS },
 };
 
+// 持续采集会频繁读取配置，只复用校验规则，每次仍校验磁盘中的最新档案。
+const targetsSchema = targetSchema.array().max(100);
+
 export class AppConfigStore {
   private updates: Promise<void> = Promise.resolve();
 
@@ -150,7 +153,7 @@ export class AppConfigStore {
     const candidate = parsed as Partial<AppConfig>;
     return {
       files: candidate.files === undefined ? DEFAULT_CONFIG.files : filePolicySchema.parse(candidate.files),
-      targets: candidate.targets === undefined ? [] : targetSchema.array().max(100).parse(candidate.targets),
+      targets: candidate.targets === undefined ? [] : targetsSchema.parse(candidate.targets),
       commands: normalizeCommandConfig(candidate.commands),
       hid: normalizeHidConfig(candidate.hid),
       calibration: normalizeCalibrationConfig(candidate.calibration),

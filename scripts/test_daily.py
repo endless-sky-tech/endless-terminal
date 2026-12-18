@@ -67,6 +67,8 @@ def daily(seconds):
         env = dict(PATH=os.environ['PATH'], HOME=str(tmp / 'home'), TMPDIR=str(tmp / 'temp'),
                    LANG='C.UTF-8', CI='true', npm_config_offline='true', ENDLESST_NO_UPDATE_CHECK='1',
                    PLAYWRIGHT_BROWSERS_PATH=os.getenv('PLAYWRIGHT_BROWSERS_PATH') or str(Path.home() / '.cache/ms-playwright'))
+        if Path('/opt/google/chrome/chrome').is_file() and not os.getenv('PLAYWRIGHT_BROWSERS_PATH'):
+            env['ENDLESST_TEST_CHROME_FALLBACK'] = '1'
         # 库路径只由 coturn 测试夹具传给回环服务进程。
         turn = ROOT / 'output/regression/tools/coturn'
         if (turn / 'turnserver').is_file():
