@@ -153,7 +153,8 @@ export class ComputerService {
     if (ctx.grant) this.gateway.access!.service.requireGrant(ctx.grant.id, ctx.grant.clientId);
   }
 
-  private async observe(scope: Scope, target: TargetProfile | undefined, ctx: InvocationContext): Promise<Snapshot> {
+  private async observe(scope: Scope, target: TargetProfile | undefined, ctx: InvocationContext,
+    explicitUia = scope.engine === 'uia'): Promise<Snapshot> {
     const revision = this.revision;
     const owner = ctx.actor;
     this.snapshots.clear(owner);
@@ -186,6 +187,8 @@ export class ComputerService {
         view = nativeControls(fallback);
       }
     }
+    // UIA 的 Invoke 可能改变前台。自动降级仅用于读取，轮询不能把自动选型变成显式授权。
+    if (engine === 'uia' && !explicitUia) for (const item of view.elements) item.actionable = false;
     this.guard(ctx, revision);
     return this.snapshots.save(owner, { engine, target: 'host', windowId: tree.windowId, identity: tree.target }, view);
   }
@@ -196,7 +199,7 @@ export class ComputerService {
     let { windowId, engine } = scope;
     while (true) {
       this.guard(ctx, revision);
-      const view = await this.observe({ ...scope, windowId, engine }, target, ctx);
+      const view = await this.observe({ ...scope, windowId, engine }, target, ctx, scope.engine === 'uia');
       engine = view.engine;
       windowId ??= view.windowId;
       const matched = view.elements.some(item => matches(item.name, scope.text ?? scope.template!));
@@ -265,6 +268,7 @@ export class ComputerService {
       const revision = this.revision;
       let completed = 0;
       let { windowId, engine } = input;
+      if (host) engine ??= 'cua';
       try {
         for (const step of input.steps) {
           this.guard(ctx, revision);
@@ -316,7 +320,7 @@ export class ComputerService {
     if (!target) {
       const desktop = g.windowsDesktop!;
       const windowId = desktop.windowForFrame(ctx.actor, input.frameId);
-      return desktop.input({ windowId, action: hostAction(op, input), afterCapture: input.afterCapture }, ctx, true);
+      return g.desktopInput({ windowId, action: hostAction(op, input), delivery: input.delivery, afterCapture: input.afterCapture }, ctx, true);
     }
     const saved = input.frameId ? this.validate(ctx, target, input.frameId) : undefined;
     if (!('x' in input || 'key' in input || 'text' in input)) throw stale();

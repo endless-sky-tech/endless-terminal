@@ -39,11 +39,11 @@ describe('Windows 桌面 RPC', () => {
     expect(Buffer.concat(frames.map(part => part.payload))).toEqual(image);
 
     const action = { kind: 'click', captureId: frame.capture.captureId, x: 10, y: 5 };
-    const args = { windowId: frame.capture.windowId, action };
+    const args = { windowId: frame.capture.windowId, delivery: 'foreground', action };
     await expect(gateway.invoke('desktop.input', args, other)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     await gateway.invoke('desktop.input', args, actor);
     expect(worker.invoke).toHaveBeenLastCalledWith('input', {
-      windowId: '12044', action: { kind: 'click', button: undefined, windowBounds, x: 21, y: 51 },
+      windowId: '12044', delivery: 'foreground', action: { kind: 'click', button: undefined, windowBounds, x: 21, y: 51 },
     }, expect.any(AbortSignal));
     await gateway.invoke('desktop.capture', {}, actor);
     await expect(gateway.invoke('desktop.input', args, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
@@ -53,7 +53,7 @@ describe('Windows 桌面 RPC', () => {
   it('按目标拖动转换两个端点，并拒绝跨客户端和已使用的帧', async () => {
     const { gateway } = harness;
     const frame = desktopCaptureResult.parse(await gateway.invoke('computer.capture', { target: 'host' }, actor));
-    const args = { target: 'host', frameId: frame.capture.captureId, x: 10, y: 5, toX: 90, toY: 35 };
+    const args = { target: 'host', delivery: 'foreground', frameId: frame.capture.captureId, x: 10, y: 5, toX: 90, toY: 35 };
     await expect(gateway.invoke('computer.drag', args, other)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     await expect(gateway.invoke('computer.drag', { ...args, toX: 256 }, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     await gateway.invoke('computer.drag', args, actor);
@@ -79,7 +79,7 @@ describe('Windows 桌面 RPC', () => {
     const error = { code: 'UNAVAILABLE', message: 'The original window closed after input.' };
     const frame = desktopCaptureResult.parse(await harness.gateway.invoke('desktop.capture', {}, actor));
     worker.invoke.mockResolvedValueOnce({ value: { outcome: { applied: true, applyMs: 1, captureError: error } } });
-    const args = { windowId: frame.capture.windowId, action: { kind: 'scroll', captureId: frame.capture.captureId, x: 10, y: 5, ticks: 1 }, afterCapture: true };
+    const args = { windowId: frame.capture.windowId, delivery: 'foreground', action: { kind: 'scroll', captureId: frame.capture.captureId, x: 10, y: 5, ticks: 1 }, afterCapture: true };
     expect(await harness.gateway.invoke('desktop.input', args, actor)).toMatchObject({ applied: true, captureError: error });
     await expect(harness.gateway.invoke('desktop.input', args, actor)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     expect(worker.invoke).toHaveBeenCalledTimes(2);

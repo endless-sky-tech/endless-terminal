@@ -83,6 +83,13 @@ function numberArgument(value: unknown, name: string): number {
 function buildDesktopAction(input: Record<string, unknown>) {
   const { captureId, x, y, button, ticks } = input;
   if ([captureId, x, y, button, ticks].every(value => value === undefined)) return;
+  const action = input.action as { kind?: string; captureId?: string } | undefined;
+  if ((action?.kind === 'type' || action?.kind === 'key') && !action.captureId &&
+      [x, y, button, ticks].every(value => value === undefined)) {
+    input.action = { ...action, captureId };
+    delete input.captureId;
+    return;
+  }
   if (input.action !== undefined) throw new CliError('INVALID_ARGUMENT', 'Use either --action or the coordinate options.', 2);
   if (ticks !== undefined && button !== undefined) throw new CliError('INVALID_ARGUMENT', 'Use --button for clicks and --ticks for scrolling.', 2);
   input.action = { captureId, x, y, ...(ticks === undefined ? { kind: 'click', button } : { kind: 'scroll', ticks }) };
@@ -345,6 +352,10 @@ async function main(): Promise<void> {
     buildDesktopAction(input);
     if (values.output && input.afterCapture !== true) throw new CliError('INVALID_ARGUMENT', '--output requires --after-capture for desktop input.', 2);
   }
+  // 在请求中明示后台模式，让旧版 Terminal 拒绝未知字段，避免意外调用其前台默认路径。
+  if (command === 'desktop input' || (input.target === 'host' && allowed.has('delivery') &&
+      !(command === 'computer click' && (input.ref || input.text)))) input.delivery ??= 'background';
+  if (command === 'computer batch' && input.target === 'host') input.engine ??= 'cua';
   const computerMethod = spec?.method.startsWith('computer.') ? deviceMethod(spec.method) : undefined;
   if (computerMethod && !computerMethod.params.safeParse(input).success)
     throw new CliError('INVALID_ARGUMENT', '目标和参数组合无效，请查看 ' + command + ' --help。', 2);
@@ -464,13 +475,14 @@ async function main(): Promise<void> {
     }
     if (commandSpec.method === 'desktop.input') {
       const inputResult = desktopInputResult.parse(result);
-      const { applied, applyMs, confirmation, captureError } = inputResult;
-      result = { applied, applyMs, confirmation, captureError };
+      const { applied, applyMs, confirmation, captureError, effect } = inputResult;
+      const outcome = { applied, applyMs, confirmation, effect };
+      result = { ...outcome, captureError };
       if ('streamId' in inputResult) {
-        try { result = { applied, applyMs, confirmation, ...await saveDesktopImage(client, inputResult, timeout, outputFile) }; }
+        try { result = { ...outcome, ...await saveDesktopImage(client, inputResult, timeout, outputFile) }; }
         catch (error) {
           const failure = error instanceof CliError ? error : new CliError('LOCAL_ERROR', (error as Error).message, 1);
-          result = { applied, applyMs, confirmation, captureError: { code: failure.code, message: failure.message } };
+          result = { ...outcome, captureError: { code: failure.code, message: failure.message } };
           process.exitCode = failure.exitCode;
         }
       }

@@ -18,6 +18,7 @@ import { startCloudDeviceFixture, FIXTURE_DEVICE_ID } from '../helpers/cloud-dev
 import { createGatewayHarness, type GatewayHarness } from '../helpers/gateway-harness.js';
 import { startPowerPlug } from '../helpers/power-plug.js';
 import { WindowsDesktopService } from '../../src/terminal/windows-desktop/service.js';
+import { mockCuaDriver } from '../helpers/cua-driver.js';
 import { MatterService } from '../../src/terminal/services/matter-service.js';
 import { MatterFixtureDriver, MATTER_FIXTURE_NODE } from '../helpers/matter-fixture.js';
 
@@ -75,10 +76,10 @@ describe('CLI canonical RPC', () => {
     vi.restoreAllMocks();
   });
 
-  function runDesktop(args: string[], config: string) {
+  function runDesktop(args: string[], config: string, group = 'desktop') {
     return new Promise<{ code: number; result: any }>((done, reject) => execFile(process.execPath,
-      ['--import', 'tsx', resolve('src/cli/index.ts'), 'desktop', ...args, '--json'],
-      { cwd: resolve('.'), timeout: 10000, env: { ...process.env, ENDLESS_TERMINAL_CLIENT_CONFIG: config } },
+      ['--import', 'tsx', resolve('src/cli/index.ts'), group, ...args, '--json'],
+      { cwd: resolve('.'), windowsHide: true, timeout: 10000, env: { ...process.env, ENDLESS_TERMINAL_CLIENT_CONFIG: config } },
       (error, stdout, stderr) => {
         if (error && typeof error.code !== 'number') return reject(error);
         try { done({ code: error?.code ?? 0, result: JSON.parse(stdout) }); }
@@ -147,12 +148,14 @@ describe('CLI canonical RPC', () => {
     const bounds = { x: 50, y: 100, width: 640, height: 440 };
     const target = { processId: 42, threadId: 43, monitor: 'DISPLAY3', dpi: 144 };
     const info = { windowId: '43012', bounds, windowBounds: bounds, width: 320, height: 220, mimeType: 'image/jpeg', captureMs: 8, encodeMs: 2, target };
+    const { driver } = mockCuaDriver(target.processId, info.windowId, 638, 438);
+    const rpc = vi.spyOn(harness.gateway, 'invoke');
     const invoke = vi.fn(async (method: string, args: { waitFor?: { equals: string }; afterCapture?: boolean }, _signal: AbortSignal) => {
       if (method === 'windows') return { value: { windows: [{ windowId: '43012', bounds, ...target, process: 'Fixture', title: 'Test', foreground: false, minimized: false }], truncated: false } };
       if (method === 'capture') return { value: info, image };
-      const outcome = { applied: true, applyMs: 1,
-        ...(args.waitFor ? { confirmation: { matched: args.waitFor.equals === 'Ready', elapsedMs: 8, actual: 'Ready' } } : {}) };
-      return args.afterCapture ? { value: { outcome, capture: info }, image } : { value: { outcome } };
+      if (method === 'inspect') return { value: { windowId: info.windowId, bounds, target, title: 'Test', elements: [], truncated: false } };
+      if (method === 'confirm') return { value: { matched: args.waitFor?.equals === 'Ready', elapsedMs: 8, actual: 'Ready' } };
+      throw new Error('不应调用前台输入');
     });
     harness.gateway.windowsDesktop = new WindowsDesktopService({ invoke, close() {} }, harness.gateway.reliable);
     bridge = await startCloudDeviceFixture(join(dir, 'desktop-cloud'), url);
@@ -168,26 +171,28 @@ describe('CLI canonical RPC', () => {
     expect(await readFile(output)).toEqual(image);
     const action = { kind: 'click', captureId: capture.captureId, x: 10, y: 5 };
     const waitFor = { automationId: 'status', property: 'name', equals: 'Ready' };
-    const input = await runDesktop(['input', '--window-id', capture.windowId, '--action', JSON.stringify(action), '--wait-for', JSON.stringify(waitFor)], config);
-    expect(input).toMatchObject({ code: 0, result: { confirmation: { matched: true } } });
-    expect(invoke).toHaveBeenLastCalledWith('input', {
-      windowId: '43012', action: { kind: 'click', windowBounds: bounds, target, x: 71, y: 111, button: undefined }, waitFor,
-    }, expect.any(AbortSignal));
-    const unmatched = await runDesktop(['input', '--window-id', capture.windowId, '--action', JSON.stringify(action),
-      '--wait-for', JSON.stringify({ ...waitFor, equals: 'Done' }), '--timeout-ms', '50'], config);
+    const input = await runDesktop(['input', '--window-id', capture.windowId, '--action', JSON.stringify(action),
+      '--wait-for', JSON.stringify(waitFor), '--after-capture', '--output', join(dir, 'clicked.jpg')], config);
+    expect(input).toMatchObject({ code: 0, result: { effect: 'confirmed', confirmation: { matched: true } } });
+    expect(rpc.mock.calls.find(([method]) => method === 'desktop.input')?.[1]).toMatchObject({ delivery: 'background' });
+    expect(driver.click.mock.calls[0][0]).toMatchObject({ position: { inner: { x: 20, y: 10 } }, deliveryMode: 0 });
+    const unmatched = await runDesktop(['input', '--window-id', capture.windowId, '--action', '{"kind":"type","text":"hello"}',
+      '--capture-id', input.result.capture.captureId, '--wait-for', JSON.stringify({ ...waitFor, equals: 'Done' }),
+      '--timeout-ms', '50', '--after-capture', '--output', join(dir, 'typed.jpg')], config);
     expect(unmatched).toMatchObject({ code: 1, result: { applied: true, confirmation: { matched: false, actual: 'Ready' } } });
     const afterPath = join(dir, 'after.jpg');
-    const scroll = await runDesktop(['input', '--window-id', capture.windowId, '--capture-id', capture.captureId,
+    expect(driver.typeText.mock.calls[0][0]).toMatchObject({ text: 'hello', target: { inner: { pid: 42, windowId: 43012n } } });
+    const scroll = await runDesktop(['input', '--window-id', capture.windowId, '--capture-id', unmatched.result.capture.captureId,
       '--x', '10', '--y', '5', '--ticks', '-3', '--after-capture', '--output', afterPath], config);
     expect(scroll).toMatchObject({ code: 0, result: { applied: true, filePath: afterPath, capture: { windowId: '43012' } } });
     expect(scroll.result.capture.captureId).not.toBe(capture.captureId);
     expect(await readFile(afterPath)).toEqual(image);
-    expect(invoke).toHaveBeenLastCalledWith('input', {
-      windowId: '43012', action: { kind: 'scroll', windowBounds: bounds, target, x: 71, y: 111, ticks: -3 }, afterCapture: true,
-    }, expect.any(AbortSignal));
-    const exists = await runDesktop(['input', '--window-id', capture.windowId, '--capture-id', scroll.result.capture.captureId,
-      '--x', '10', '--y', '5', '--after-capture', '--output', afterPath], config);
+    expect(driver.scroll.mock.calls[0][0]).toMatchObject({ x: 20, y: 10, direction: 1, amount: 3n, deliveryMode: 0 });
+    const exists = await runDesktop(['key', '--target', 'host', '--frame-id', scroll.result.capture.captureId,
+      '--key', 'Enter', '--after-capture', '--output', afterPath], config, 'computer');
     expect(exists).toMatchObject({ code: 1, result: { applied: true, captureError: { code: 'LOCAL_ERROR' } } });
+    expect(rpc.mock.calls.find(([method]) => method === 'computer.key')?.[1]).toMatchObject({ delivery: 'background' });
+    expect(invoke.mock.calls.some(([method]) => method === 'input')).toBe(false);
     expect(await readFile(afterPath)).toEqual(image);
   }, 30_000);
 

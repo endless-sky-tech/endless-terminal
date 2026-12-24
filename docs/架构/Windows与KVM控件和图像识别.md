@@ -7,21 +7,31 @@
 | 目标 | 读取 | 点击 | 验证 |
 | --- | --- | --- | --- |
 | Windows 优先 `cua` | [Cua Driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) 的窗口控件和只读观察项 | 用进程和窗口编号重新获取元素令牌，指定 Background。驱动拒绝就停止 | 驱动可能返回 unverified，单独等待预期结果。只在实测窗口验证过保持前台 |
-| Windows 备用 `uia` | 内置 Windows UI Automation 控件树 | 按唯一 AutomationId 调用 InvokePattern，调用前复核名称、角色、窗口身份与可用状态 | 等待控件文字，核对回帧。某些应用处理调用时可能改变焦点 |
-| Windows 前台 | 先用 capture 截图 | 沿用 frameId 及截图坐标，支持按键、输入、拖动、滚动 | 用 afterCapture 检查新画面 |
+| Windows 后台键鼠 | 指定窗口截图 | 默认 `background`，Cua Driver 只向该窗口发送坐标点击、滚动、拖动、按键、组合键和文本 | 拒绝或结果未知时停止，回读目标窗口验证 |
+| Windows 备用 `uia` | 内置 Windows UI Automation 控件树 | 只有显式选用 UIA 的快照才可按唯一 AutomationId 调用 InvokePattern | 等待控件文字，核对回帧。某些应用处理调用时可能改变焦点 |
+| Windows 前台 | 先用 capture 截图 | 仅显式 `--delivery foreground` 允许使用系统光标与键盘。保留原有前台与命中校验 | 用 afterCapture 检查新画面 |
 | 被测设备 `maa` | [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 在 Terminal 本地读取 HDMI 帧，使用中英文 OCR 或本地模板 | 比对最新 PNG 摘要，按命中框中心发送 CH9329 绝对坐标 | 等待指定文字或模板，再按需核对串口 |
 
 快照引用和批处理参考 [Microsoft Hybrid Computer Use](https://github.com/microsoft/Hybrid-Computer-Use) 的控件身份复核、有限步骤和操作结果回读思路。当前产品实现使用上表列出的后端。没有加入远程桌面播放器或第三方常驻控制服务。
 
 ## Windows 引擎选择
 
-`computer snapshot`、文字等待和批处理省略 `--engine` 时，先用窗口句柄和进程身份限定目标，再用 Cua Driver 读取控件。只有首次加载 SDK 或创建驱动失败时才会自动选择 UIA，并重新核对窗口身份。查看结果中的 `engine` 可确认实际引擎。
+`computer snapshot` 和文字等待省略 `--engine` 时，先用窗口句柄和进程身份限定目标，再用 Cua Driver 读取控件。只有首次加载 SDK 或创建驱动失败时才会自动选择 UIA，并重新核对窗口身份。自动选择的 UIA 快照只读，所有元素的 `actionable` 均为假。Windows 批处理默认只用 Cua。查看结果中的 `engine` 可确认实际引擎。
 
 - 必须使用后台驱动时传 `--engine cua`。无法初始化则返回 `UNAVAILABLE`。显式指定 `--engine uia` 可跳过 Cua Driver。
 - 按引用或文字点击沿用快照的引擎。一次 wait 的轮询和一次 batch 的所有步骤都保持首轮选择。读取失败、控件不匹配、拒绝执行或效果未知时不会切换引擎重发。
-- 该选择仅适用于宿主机控件操作。前台坐标、键盘、低层 desktop 命令和被测设备路径保持原有行为。
+- `--engine` 用于控件快照、等待和批处理。宿主机坐标与键盘输入用 `--delivery`。被测设备仍只通过档案绑定的 HID 发送，不接受该参数。
 
-Windows x64 桌面构建随 Terminal 引入 Cua Driver 0.76.7。构建前检查目标平台的原生包，运行时从 app.asar.unpacked 加载 SDK 与 DLL。独立 Node.js 服务由工作区依赖提供驱动。若已在 `ENDLESST_CUA_MODULES` 下单独安装该 SDK，优先使用该目录中的版本。
+Windows x64 桌面构建随 Terminal 引入 Cua Driver 0.76.7。构建前检查目标平台的原生包，运行时从 app.asar.unpacked 加载 SDK 与 DLL。独立 Node.js 服务由工作区依赖提供驱动。若已在 `ENDLESST_CUA_MODULES` 下单独安装该 SDK，优先使用该目录。为避免旧版键鼠投递语义不同，外置版本也须为 0.76.7。
+
+## 后台坐标和键盘的边界
+
+从 0.2.15 起， `computer` 和 `desktop input` 默认仅通过 Cua 的窗口目标发送键鼠操作。新 CLI 会在请求里明确发送 `delivery: "background"`，旧版 Terminal 会拒绝未知字段。请同时更新两端。旧版 0.2.14 的坐标与键盘路径仍使用前台。
+
+1. 使用最近 30 秒内本客户端的窗口截图。整屏帧不能用于后台输入。驱动在同一实例内按进程和 64 位窗口句柄重读状态。坐标以截图左上角为原点，按裁剪、缩放和驱动原图的窗口边框换算。投递前复核授权、进程、线程、显示器、DPI、边界和帧有效性。
+2. 点击和滚动显式指定 Background。0.76.7 的 TypeScript SDK 对文本、单键、快捷键和拖动采用 [Windows 窗口默认后台行为](https://github.com/trycua/cua/blob/cua-driver-rs-v0.76.7/libs/cua-driver/rust/crates/platform-windows/src/input/delivery.rs)。后台 `move` 无法提供真实悬停，直接拒绝。不会调用前台 worker 补发，也不会把组合键拆成单键重试。
+3. [上游应用兼容性记录](https://github.com/trycua/cua/blob/cua-driver-rs-v0.76.7/libs/cua-driver/docs/action-support.md)中，Windows Electron 测试窗口可以后台左击，输入文本、按键、快捷键和滚动会被拒绝。遮挡、应用输入机制和权限也可能影响投递。目标程序自身仍可能弹窗或主动激活，需逐应用验收。
+4. 发送前消费帧。驱动拒绝、超时或返回 `effect: "unverified"` 时，先用独立快照或新图核对，禁止按失败自动转到前台。需要持续隔离用户输入的回归，优先用无头浏览器或专用测试会话。前台模式、显式 UIA 和宿主机命令仍应单独管理。
 
 ## 配置可选的图像识别模块
 

@@ -14,8 +14,8 @@ it('日检缺少默认浏览器时使用本机 Chrome', async () => {
     .mockRejectedValueOnce(new Error("Executable doesn't exist at /mock"))
     .mockResolvedValueOnce(chrome);
   expect(await launchBrowser()).toBe(chrome);
-  expect(launch).toHaveBeenNthCalledWith(1);
-  expect(launch).toHaveBeenNthCalledWith(2, { channel: 'chrome' });
+  expect(launch).toHaveBeenNthCalledWith(1, { headless: true });
+  expect(launch).toHaveBeenNthCalledWith(2, { channel: 'chrome', headless: true });
 });
 
 it.each([['1', 'browser crashed'], [undefined, "Executable doesn't exist at /mock"]])(

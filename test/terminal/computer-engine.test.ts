@@ -50,12 +50,17 @@ describe('Windows 后台操作引擎', () => {
     expect(inputCalls()).toHaveLength(0);
   });
 
-  it('显式 uia 不加载 Cua，默认初始化失败只在首步回退，显式 cua 不回退', async () => {
+  it('只有显式 uia 才能调用 UIA，自动回退只读，含点击的批处理遇到初始化失败就停止', async () => {
     vi.mocked(perception.cuaWindow).mockRejectedValue(unavailable());
     await expect(call('snapshot', { ...host, engine: 'uia' })).resolves.toMatchObject({ engine: 'uia' });
     expect(perception.cuaWindow).not.toHaveBeenCalled();
-    await expect(call('batch', { ...host, steps })).resolves.toMatchObject({ engine: 'uia', completed: 2, stopped: false });
-    expect(perception.cuaWindow).toHaveBeenCalledTimes(1);
+    await expect(call('batch', { ...host, steps, engine: 'uia' })).resolves.toMatchObject({ engine: 'uia', completed: 2, stopped: false });
+    await expect(call('wait', { ...host, text: button.name })).resolves.toMatchObject({
+      engine: 'uia', elements: [{ actionable: false }], matched: true,
+    });
+    await expect(call('click', click)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(call('batch', { ...host, steps })).resolves.toMatchObject({ engine: 'cua', completed: 0, stopped: true });
+    expect(perception.cuaWindow).toHaveBeenCalledTimes(2);
     expect(inputCalls()).toHaveLength(1);
     await expect(call('snapshot', { ...host, engine: 'cua' })).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(call('click', click)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });

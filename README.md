@@ -34,16 +34,16 @@ After you deploy the fix to the same board, ask Codex to repeat the checks. Have
 
 The [source build](#build-from-source) includes an optional [Terminal Server](docs/运维/terminal-server.md) for Linux. Run it on the computer attached to the board. Use a certificate-bound invitation for a loopback, LAN or VPN connection without Cloud. The management interface stays on loopback. Preview a user service with `python scripts/terminal_service.py preview` after building.
 
-For a scoped invitation, select **Observe board** or **Debug board**, a saved profile and a time limit. Use `bench capture` to collect serial RX and a frame, `bench compare` to check for an error string, and `bench view` to inspect both images in a local browser. Scoped writers must use `bench claim` before sending serial input or switching power. Run `node dist/cli/index.js schema bench` for options. Use version 0.2.14 on both ends. The Linux service runs from the source build.
+For a scoped invitation, select **Observe board** or **Debug board**, a saved profile and a time limit. Use `bench capture` to collect serial RX and a frame, `bench compare` to check for an error string, and `bench view` to inspect both images in a local browser. Scoped writers must use `bench claim` before sending serial input or switching power. Run `node dist/cli/index.js schema bench` for options. Use version 0.2.15 on both ends. The Linux service runs from the source build.
 
 ## Quick start
 
-Download **v0.2.14** from [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.14) or [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.14), or [build from source](#build-from-source). On Windows x64, choose [Setup](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.14/Endless.Terminal-Setup-0.2.14-x64.exe) for in-app updates or [Portable](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.14/Endless.Terminal-Portable-0.2.14-x64.exe) for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). This development release has no native ARM package.
+Download **v0.2.15** from [AtomGit](https://atomgit.com/endless-sky-tech/endlesst-releases/releases/v0.2.15) or [GitHub](https://github.com/endless-sky-tech/endlesst-releases/releases/tag/v0.2.15), or [build from source](#build-from-source). On Windows x64, choose [Setup](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.15/Endless.Terminal-Setup-0.2.15-x64.exe) for in-app updates or [Portable](https://github.com/endless-sky-tech/endlesst-releases/releases/download/v0.2.15/Endless.Terminal-Portable-0.2.15-x64.exe) for manual updates. The standalone CLI runs on Windows x64 and Linux x64 (glibc). This development release has no native ARM package.
 
-To upgrade an existing standalone CLI to this version, run `endlesst-cli update --to 0.2.14`. If AtomGit is unavailable, you can use GitHub for this update on Linux.
+To upgrade an existing standalone CLI to this version, run `endlesst-cli update --to 0.2.15`. If AtomGit is unavailable, you can use GitHub for this update on Linux.
 
 ```sh
-ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.14
+ENDLESST_RELEASE_BASE=https://github.com/endless-sky-tech/endlesst-releases/releases endlesst-cli update --to 0.2.15
 ```
 
 For Windows background controls and USB KVM, upgrade both the CLI and Terminal. See the [computer commands](skills/endlesst-cli/references/commands.md) and [verification limits](docs/测试/Windows与KVM局域网验证.md).

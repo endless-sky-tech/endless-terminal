@@ -49,7 +49,7 @@ async function launch(binary) {
   const { port } = allocator.address();
   await new Promise(resolve => allocator.close(resolve));
   const child = spawn(binary, [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`,
-    '--remote-debugging-address=127.0.0.1'], { env, stdio: 'ignore' });
+    '--remote-debugging-address=127.0.0.1', '--background'], { env, stdio: 'ignore', windowsHide: true });
   const exit = new Promise((done, reject) => { child.once('exit', done); child.once('error', reject); });
   let browser, client;
   try {

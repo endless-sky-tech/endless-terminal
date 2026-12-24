@@ -56,8 +56,9 @@ export const desktopInspectResult = z.object({
 }).strict();
 
 const capturePoint = { captureId: z.uuid(), x: dimension.min(0), y: dimension.min(0) };
+export const inputDelivery = z.enum(['background', 'foreground']).optional();
 export const desktopInputParams = z.object({
-  windowId,
+  windowId, delivery: inputDelivery,
   action: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('focus') }).strict(),
     z.object({ kind: z.literal('activate'), ...capturePoint }).strict(),
@@ -68,8 +69,8 @@ export const desktopInputParams = z.object({
       button: z.enum(['left', 'right', 'middle']).optional() }).strict(),
     z.object({ kind: z.literal('scroll'), ...capturePoint,
       ticks: z.number().int().min(-20).max(20).refine(ticks => ticks !== 0, 'Scroll ticks must be nonzero.') }).strict(),
-    z.object({ kind: z.literal('type'), text: z.string().min(1).max(512) }).strict(),
-    z.object({ kind: z.literal('key'), key: z.number().int().min(1).max(254),
+    z.object({ kind: z.literal('type'), captureId: z.uuid().optional(), text: z.string().min(1).max(512) }).strict(),
+    z.object({ kind: z.literal('key'), captureId: z.uuid().optional(), key: z.number().int().min(1).max(254),
       modifiers: z.array(z.enum(['ctrl', 'shift', 'alt', 'meta'])).max(4).optional() }).strict(),
     z.object({ kind: z.literal('invoke'), automationId }).strict(),
   ]),

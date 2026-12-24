@@ -55,10 +55,11 @@ async function startDesktopServer(): Promise<DesktopServer> {
   });
 }
 
-async function createWindow(): Promise<void> {
+async function createWindow(background: boolean): Promise<void> {
   server ??= await startDesktopServer();
 
   mainWindow = new BrowserWindow({
+    show: !background,
     width: 1200,
     height: 800,
     minWidth: 900,
@@ -95,12 +96,17 @@ async function createWindow(): Promise<void> {
   });
 }
 
-async function showMainWindow(): Promise<void> {
+async function showMainWindow(background = false): Promise<void> {
   if (isQuitting) return;
   if (creatingWindow) await creatingWindow;
   if (!mainWindow || mainWindow.isDestroyed()) {
-    creatingWindow = createWindow();
+    creatingWindow = createWindow(background);
     try { await creatingWindow; } finally { creatingWindow = undefined; }
+  }
+  if (background) {
+    // 后台启动时从创建起就不激活窗口。未启用托盘时仍需让用户看到窗口。
+    if (!preferences.get().keepRunning) mainWindow?.showInactive();
+    return;
   }
   if (mainWindow?.isMinimized()) mainWindow.restore();
   mainWindow?.show(); mainWindow?.focus(); for (const window of videoWindows.values()) window.show();
@@ -237,8 +243,8 @@ app.whenReady()
       keepRunning: setBackground,
     });
     await preferences.load();
-    await showMainWindow();
-    if ((process.argv.includes('--background') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)) && preferences.get().keepRunning) mainWindow?.hide();
+    await showMainWindow(process.argv.includes('--background') ||
+      (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin));
   })
   .catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
@@ -249,7 +255,7 @@ app.whenReady()
   });
 
 app.on('activate', () => { if (preferences) void showMainWindow(); });
-app.on('second-instance', () => { if (preferences) void showMainWindow(); });
+app.on('second-instance', (_event, argv) => { if (preferences && !argv?.includes('--background')) void showMainWindow(); });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && !preferences?.get().keepRunning) {

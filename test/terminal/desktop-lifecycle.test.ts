@@ -15,9 +15,11 @@ vi.mock('electron', async () => {
     quit: vi.fn(() => { app.emit('before-quit', { preventDefault() {} }); }) });
   class BrowserWindow extends EventEmitter {
     visible = true; destroyed = false; webContents = { setWindowOpenHandler() {}, send() {} };
-    constructor() { super(); state.windows.push(this); }
+    constructor({ show }: { show: boolean }) { super(); this.visible = show; state.windows.push(this); }
     setMenu() {} async loadURL() {} isDestroyed() { return this.destroyed; } isMinimized() { return false; }
-    isVisible() { return this.visible; } hide() { this.visible = false; } show() { this.visible = true; } focus() {} restore() {}
+    isVisible() { return this.visible; } hide() { this.visible = false; } show() { this.visible = true; } restore() {}
+    focus = vi.fn();
+    showInactive = vi.fn(() => { this.visible = true; });
     close() {
       let prevented = false; this.emit('close', { preventDefault() { prevented = true; } });
       if (prevented) return;
@@ -42,6 +44,19 @@ afterEach(async () => { state.app?.emit('before-quit', { preventDefault() {} });
 const boot = async () => { await import('../../src/terminal/electron/main.js'); await vi.waitFor(() => expect(state.windows).toHaveLength(1)); };
 
 describe('Electron 窗口与服务生命周期', () => {
+  it.each([true, false])('后台启动和重复后台启动不激活主窗口，托盘 %s', async keepRunning => {
+    await writeFile(join(state.dir, 'desktop-settings.json'), JSON.stringify({ keepRunning, openAtLogin: false }));
+    const argv = process.argv;
+    process.argv = [...argv, '--background'];
+    try {
+      await boot();
+      state.app.emit('second-instance', {}, process.argv);
+      const window = state.windows[0];
+      expect(window.focus).not.toHaveBeenCalled();
+      expect(window.showInactive).toHaveBeenCalledTimes(keepRunning ? 0 : 1);
+      expect(window.visible).toBe(!keepRunning);
+    } finally { process.argv = argv; }
+  });
   it('Windows 发行包沿用 Electron 已有配置目录，源码包保持隔离', async () => {
     state.packaged = true;
     await writeFile(join(state.dir, 'package.json'), JSON.stringify({ endlesstDistribution: 'windows' }));

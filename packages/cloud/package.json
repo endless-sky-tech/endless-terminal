@@ -1,6 +1,6 @@
 {
   "name": "endlesst-cloud",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "private": true,
   "description": "Endless Terminal Cloud: accounts, device directory, authorization, signaling and transparent relay.",
   "author": "Endless Sky Tech",

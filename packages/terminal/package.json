@@ -1,6 +1,6 @@
 {
   "name": "endlesst-terminal",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "private": true,
   "description": "Endless Terminal server: serial terminal, CH9329 HID, video capture with Web UI and Electron desktop packaging.",
   "author": "Endless Sky Tech",

@@ -18,21 +18,40 @@ function modules() {
 
 // 自动选择仅允许在驱动初始化之前降级。读取、定位、输入失败都不能改用另一引擎重试。
 export class CuaInitializationError extends DeviceError {
-  constructor() { super('UNAVAILABLE', '无法初始化 Cua Driver，请检查 Windows 原生组件或显式选择 uia。', 503); }
+  constructor() { super('UNAVAILABLE', '无法初始化 Cua Driver，请检查 Windows 原生组件和 SDK 版本。', 503); }
 }
 
-async function openCuaDriver() {
+export async function openCuaDriver() {
+  if (process.platform !== 'win32') throw new CuaInitializationError();
   try {
     const root = process.env.ENDLESST_CUA_MODULES;
     const external = root && isAbsolute(root) && join(root, 'node_modules/@trycua/cua-driver/dist/index.js');
     // Electron 的原生运行库必须从真实目录查找同级 DLL。兼容已有的独立 SDK 安装。
     const entry = external && existsSync(external) ? pathToFileURL(external).href
       : import.meta.resolve('@trycua/cua-driver').replace('/app.asar/node_modules/', '/app.asar.unpacked/node_modules/');
+    // 键盘和拖拽依赖此版本 Windows 后端的默认后台语义，不能误用旧版外置驱动。
+    if (JSON.parse(await readFile(new URL('../package.json', entry), 'utf8')).version !== '0.76.7')
+      throw new CuaInitializationError();
     const sdk: typeof import('@trycua/cua-driver') = await import(entry);
     return { sdk, driver: sdk.CuaDriver.create(undefined) };
   } catch {
     throw new CuaInitializationError();
   }
+}
+
+type Cua = Awaited<ReturnType<typeof openCuaDriver>>;
+
+export async function closeCuaDriver(driver: Cua['driver']) {
+  await driver.shutdown().catch(() => undefined);
+  if ('uniffiDestroy' in driver && typeof driver.uniffiDestroy === 'function') driver.uniffiDestroy();
+}
+
+export function backgroundEffect(sdk: Cua['sdk'], action?: import('@trycua/cua-driver').ActionResult) {
+  if (action?.effect === sdk.ActionEffect.Refused)
+    throw new DeviceError('UNAVAILABLE', 'Cua Driver 拒绝后台操作。');
+  if (action?.route === sdk.ActionRoute.GlobalInput || action?.delivery?.mode === sdk.ActionDeliveryMode.Foreground)
+    throw new DeviceError('UNAVAILABLE', '驱动回执与后台请求不符，请停止操作并核对窗口。');
+  return action?.effect === sdk.ActionEffect.Confirmed ? 'confirmed' as const : 'unverified' as const;
 }
 
 // 元素令牌只在同一驱动实例内使用，执行前重新取树并核对身份。
@@ -65,16 +84,12 @@ export async function cuaWindow(pid: number, windowId: string, resolve?: (view: 
     const input = sdk.ClickInput.new({ target: new sdk.ActionTarget.Window(target),
       position: new sdk.ClickPosition.Element({ elementToken }), deliveryMode: sdk.InputDeliveryMode.Background });
     dispatched = true;
-    const result = await driver.click(input);
-    if (result.effect === sdk.ActionEffect.Refused)
-      throw new DeviceError('UNAVAILABLE', 'Cua Driver 拒绝后台操作。');
-    return { ...view, effect: result.effect === sdk.ActionEffect.Confirmed ? 'confirmed' : 'unverified' };
+    return { ...view, effect: backgroundEffect(sdk, await driver.click(input)) };
   } catch (error) {
     if (error instanceof DeviceError) throw error;
     throw new DeviceError('UNAVAILABLE', dispatched ? '后台操作状态未知，请读回核对，勿重试。' : '无法读取指定窗口的控件。');
   } finally {
-    await driver.shutdown().catch(() => undefined);
-    if ('uniffiDestroy' in driver && typeof driver.uniffiDestroy === 'function') driver.uniffiDestroy();
+    await closeCuaDriver(driver);
   }
 }
 

@@ -16,7 +16,7 @@ const BOOTSTRAP = [
   '[TerminalDesktopWorker]::Run()',
 ].join('; ');
 
-type Operation = 'windows' | 'capture' | 'inspect' | 'input';
+type Operation = 'windows' | 'capture' | 'inspect' | 'confirm' | 'input';
 export interface DesktopWorker {
   invoke(method: Operation, args: object, signal: AbortSignal): Promise<{ value: unknown; image?: Buffer }>;
   close(): void;

@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { desktopCaptureResult, desktopInputResult } from './desktop.js';
+import { desktopCaptureResult, desktopInputResult, inputDelivery } from './desktop.js';
 import type { DeviceMethodSpec } from './methods.js';
 
 const target = z.union([z.literal('host'), z.uuid()]);
 const pixel = z.number().int().min(0).max(16383);
-const action = { target, afterCapture: z.boolean().optional() };
+const action = { target, delivery: inputDelivery, afterCapture: z.boolean().optional() };
+const validDelivery = (p: { target: string; delivery?: string }) => p.target === 'host' || !p.delivery;
 const pointer = { ...action, frameId: z.uuid(), x: pixel, y: pixel };
 const keyboard = { ...action, frameId: z.uuid().optional() };
 const button = z.enum(['left', 'right', 'middle']).optional();
@@ -33,15 +34,15 @@ export const computerParams = {
     ? p.target !== 'host' && !p.text && !p.engine && !p.template
     : !p.region && Boolean(p.text) !== Boolean(p.template))),
   click: z.strictObject({ ...action, button, frameId: z.uuid().optional(), x: pixel.optional(), y: pixel.optional(),
-    ref: ref.optional(), text: label.optional() }).refine(p => p.text || p.ref
-    ? Boolean(p.text) !== Boolean(p.ref) && !p.frameId && p.x === undefined && p.y === undefined && !p.button
+    ref: ref.optional(), text: label.optional() }).refine(validDelivery).refine(p => p.text || p.ref
+    ? !p.delivery && Boolean(p.text) !== Boolean(p.ref) && !p.frameId && p.x === undefined && p.y === undefined && !p.button
     : !!p.frameId && p.x !== undefined && p.y !== undefined),
-  move: z.strictObject(pointer),
-  drag: z.strictObject({ ...pointer, button, toX: pixel, toY: pixel }),
-  scroll: z.strictObject({ ...pointer, ticks: z.number().int().min(-20).max(20).refine(value => value !== 0) }),
+  move: z.strictObject(pointer).refine(validDelivery),
+  drag: z.strictObject({ ...pointer, button, toX: pixel, toY: pixel }).refine(validDelivery),
+  scroll: z.strictObject({ ...pointer, ticks: z.number().int().min(-20).max(20).refine(value => value !== 0) }).refine(validDelivery),
   key: z.strictObject({ ...keyboard, key: z.string().min(1).max(32),
-    modifiers: z.array(z.enum(['ctrl', 'shift', 'alt', 'meta'])).max(4).optional() }),
-  type: z.strictObject({ ...keyboard, text: z.string().min(1).max(512) }),
+    modifiers: z.array(z.enum(['ctrl', 'shift', 'alt', 'meta'])).max(4).optional() }).refine(validDelivery),
+  type: z.strictObject({ ...keyboard, text: z.string().min(1).max(512) }).refine(validDelivery),
 };
 export type ComputerOperation = keyof typeof computerParams;
 export type ComputerInput = z.infer<(typeof computerParams)[Exclude<ComputerOperation, 'list'>]>;

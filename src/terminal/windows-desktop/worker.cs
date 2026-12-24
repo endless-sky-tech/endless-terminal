@@ -103,6 +103,12 @@ public static class TerminalDesktopWorker
                 if (method == "windows") value = Windows(args);
                 else if (method == "capture") value = Capture(args, out image);
                 else if (method == "inspect") value = Inspect(args);
+                else if (method == "confirm")
+                {
+                    var window = Window(args, false);
+                    RequireTarget(Target(window), Object(args["target"]));
+                    value = Wait(window, Object(args["waitFor"]), Number(args, "timeoutMs", 1000));
+                }
                 else if (method == "input") value = Input(args, out image);
                 else throw new Fault("INVALID_ARGUMENT", "Unknown desktop operation.");
                 Write(new { ok = true, value = value, size = image == null ? 0 : image.Length }, image);
@@ -402,21 +408,25 @@ public static class TerminalDesktopWorker
         return truncated;
     }
 
+    static void RequireTarget(WindowTarget target, Dictionary<string, object> saved)
+    {
+        if (target.processId != Number(saved, "processId", 0) || target.threadId != Number(saved, "threadId", 0)
+            || target.dpi != Number(saved, "dpi", 0) || target.monitor != Text(saved, "monitor", ""))
+            throw new Fault("RESOURCE_BUSY", "The window identity, display or DPI changed. Take another screenshot.");
+    }
+
     static object Input(Dictionary<string, object> args, out byte[] image)
     {
         image = null;
         var timer = Stopwatch.StartNew();
         var action = Object(args["action"]);
         string kind = Text(action, "kind", "");
+        // 只有显式前台请求可进入系统输入路径。backgroundInvoke 是内部 UIA 控件调用。
+        if (kind != "backgroundInvoke" && Text(args, "delivery", "") != "foreground")
+            throw new Fault("INVALID_ARGUMENT", "Foreground input requires explicit selection.");
         var window = Window(args, kind != "focus" && kind != "activate" && kind != "backgroundInvoke");
         var target = Target(window);
-        if (action.ContainsKey("target"))
-        {
-            var saved = Object(action["target"]);
-            if (target.processId != Number(saved, "processId", 0) || target.threadId != Number(saved, "threadId", 0)
-                || target.dpi != Number(saved, "dpi", 0) || target.monitor != Text(saved, "monitor", ""))
-                throw new Fault("RESOURCE_BUSY", "The window identity, display or DPI changed. Take another screenshot.");
-        }
+        if (action.ContainsKey("target")) RequireTarget(target, Object(action["target"]));
         switch (kind)
         {
             case "focus":

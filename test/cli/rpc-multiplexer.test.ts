@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { it, expect, vi } from 'vitest';
 import { transferFixture } from '../helpers/transfer-fixture.js';
+import { mockCuaDriver } from '../helpers/cua-driver.js';
 import { startRpcMultiplexer } from '../../src/cli/rpc-multiplexer.js';
 import { CliError, DeviceClient } from '../../src/cli/client.js';
 import { transferFile } from '../../src/cli/files.js';
@@ -71,10 +72,14 @@ it('常驻 RPC 代理把截图与输入后回帧分派给对应客户端', async
   const fixture = await transferFixture();
   const image = randomBytes(76_000);
   const bounds = { x: 0, y: 0, width: 320, height: 200 };
-  const capture = { windowId: '1234', bounds, windowBounds: bounds, width: 320, height: 200, mimeType: 'image/jpeg', captureMs: 1, encodeMs: 1 };
+  const target = { processId: 42, threadId: 12, monitor: 'DISPLAY', dpi: 96 };
+  const capture = { windowId: '1234', target, bounds, windowBounds: bounds, width: 320, height: 200, mimeType: 'image/jpeg', captureMs: 1, encodeMs: 1 };
+  const { open } = mockCuaDriver(target.processId, capture.windowId, 320, 200);
   fixture.gateway.windowsDesktop = new WindowsDesktopService({
     async invoke(method) {
-      return { value: method === 'capture' ? capture : { outcome: { applied: true, applyMs: 1 }, capture }, image };
+      if (method === 'capture') return { value: capture, image };
+      if (method === 'inspect') return { value: { windowId: capture.windowId, target, bounds, title: '', elements: [], truncated: false } };
+      throw new Error('不应调用前台输入');
     },
     close() {},
   }, fixture.gateway.reliable);
@@ -95,13 +100,14 @@ it('常驻 RPC 代理把截图与输入后回帧分派给对应客户端', async
     const response = await client.call<Record<string, unknown>>('desktop.input', {
       windowId: '1234', action: { kind: 'scroll', captureId: handle.capture.captureId, x: 10, y: 10, ticks: -1 }, afterCapture: true,
     });
-    const { applied, applyMs, ...returned } = response;
+    const { applied, applyMs, effect, ...returned } = response;
     expect(applied).toBe(true);
-    expect(applyMs).toBe(1);
+    expect(applyMs).toBeGreaterThanOrEqual(0);
+    expect(effect).toBe('unverified');
     const frame = desktopCaptureResult.parse(returned);
     await expect(other.call('stream.credit', { streamId: frame.streamId, credits: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await download(frame)).toEqual(image);
-  } finally { await client.dispose(); await other.dispose(); await proxy.close(); await fixture.close(); }
+  } finally { open.mockRestore(); await client.dispose(); await other.dispose(); await proxy.close(); await fixture.close(); }
 });
 
 it('播放器本机连接断开后释放媒体源，保留同一上游连接的其他会话', async () => {

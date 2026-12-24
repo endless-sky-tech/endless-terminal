@@ -388,6 +388,15 @@ export class RpcGateway {
     }
   }
 
+  desktopInput(args: DesktopInputParams, context: InvocationContext, consumeFrame = false) {
+    const { grant } = context;
+    return this.windowsDesktop!.input(args, { ...context, checkGrant: () => {
+      if (!grant) return;
+      try { this.access!.service.requireGrant(grant.id, grant.clientId); }
+      catch { throw new DeviceError('FORBIDDEN', '授权已结束。', 403); }
+    } }, consumeFrame);
+  }
+
   private async dispatch(spec: DeviceMethodSpec, params: Record<string, unknown>, context: InvocationContext): Promise<unknown> {
     const input = params;
     if (spec.name.startsWith('computer.'))
@@ -401,7 +410,7 @@ export class RpcGateway {
       case 'desktop.windows': return this.windowsDesktop!.windows(input as DesktopWindowsParams, context);
       case 'desktop.capture': return this.windowsDesktop!.capture(input as DesktopCaptureParams, context);
       case 'desktop.inspect': return this.windowsDesktop!.inspect(input as DesktopInspectParams, context);
-      case 'desktop.input': return this.windowsDesktop!.input(input as DesktopInputParams, context);
+      case 'desktop.input': return this.desktopInput(input as DesktopInputParams, context);
       case 'media.config.get':
       case 'media.config.set': {
         if (!context.isLocal) throw new DeviceError('FORBIDDEN', 'Media configuration requires a local connection');

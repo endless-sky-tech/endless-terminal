@@ -1,6 +1,6 @@
 {
   "name": "endlesst-cli",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "private": true,
   "description": "Endless Terminal CLI, desktop gateway, device protocol and self-hosted Cloud",
   "author": "Endless Sky Tech",

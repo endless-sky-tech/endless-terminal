@@ -20,9 +20,17 @@ function virtualKey(key: string) {
   throw new DeviceError('INVALID_ARGUMENT', '不支持该 Windows 按键，请用 type 输入文本。');
 }
 
+export function windowsKeyName(key: number) {
+  if ((key >= 48 && key <= 57) || (key >= 65 && key <= 90)) return String.fromCharCode(key).toLowerCase();
+  if (key >= 112 && key <= 123) return 'f' + (key - 111);
+  const name = Object.keys(virtualKeys).find(name => virtualKeys[name] === key);
+  if (!name) throw new DeviceError('INVALID_ARGUMENT', '不支持该后台按键。');
+  return name;
+}
+
 export function hostAction(op: ComputerOperation, input: PhysicalInput): DesktopInputParams['action'] {
-  if ('text' in input) return { kind: 'type', text: input.text };
-  if ('key' in input) return { kind: 'key', key: virtualKey(input.key), modifiers: input.modifiers };
+  if ('text' in input) return { kind: 'type', text: input.text, captureId: input.frameId };
+  if ('key' in input) return { kind: 'key', key: virtualKey(input.key), modifiers: input.modifiers, captureId: input.frameId };
   if ('x' in input) {
     const point = { captureId: input.frameId, x: input.x, y: input.y };
     if ('ticks' in input) return { kind: 'scroll', ...point, ticks: input.ticks };
